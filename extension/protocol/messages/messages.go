@@ -67,6 +67,7 @@ type Client struct {
 	baseURL    string
 	rawPredict bool
 	cache      bool
+	threads    *Threads
 	httpClient *http.Client
 }
 
@@ -93,6 +94,13 @@ type Init struct {
 	// takes the field: a cloud's raw predict endpoint or a gateway may refuse
 	// it.
 	Cache bool
+	// Threads, when set, sends each request that names its conversation
+	// by its cache key in the message thread of the conversation, under
+	// ThreadsBeta, as PlanThread plans it, and keeps the threads. It is
+	// shared by the clients of every request, as each is made anew. Nil
+	// sends every request without a thread, as does RawPredict, whose
+	// endpoint takes none.
+	Threads *Threads
 	// HTTPClient sends the requests. Nil is a new HTTP client.
 	HTTPClient *http.Client
 }
@@ -106,6 +114,7 @@ func New(init Init) *Client {
 		baseURL:    strings.TrimSuffix(cmp.Or(init.BaseURL, DefaultBaseURL), "/"),
 		rawPredict: init.RawPredict,
 		cache:      init.Cache,
+		threads:    init.Threads,
 		httpClient: cmp.Or(init.HTTPClient, &http.Client{}),
 	}
 }
@@ -128,7 +137,9 @@ type model struct {
 // MaxTokens, which agent.Providers sets for a model the catalog lists, fails.
 // A request that sets ToolChanges sends them as ToolChangeMessages converts
 // them, under InlineToolsBeta, when it holds any it can place; any other
-// request offers req.Tools.
+// request offers req.Tools. A request of a client with Init.Threads goes in
+// the message thread of its conversation, which its CacheKey names, as
+// ThreadPlan.Send sends it.
 func (m *model) Stream(ctx context.Context, req agent.Request) (agent.StreamResponse, error) {
 	system, messages := ToMessages(req.Messages)
 	tools, extra := req.Tools, map[string]string(nil)
@@ -163,6 +174,14 @@ func (m *model) Stream(ctx context.Context, req agent.Request) (agent.StreamResp
 		body[VersionField] = RawPredictVersion
 		url = m.c.baseURL + "/" + m.name + ":streamRawPredict"
 	}
+	var plan *ThreadPlan
+	if m.c.threads != nil && !m.c.rawPredict {
+		betas := http.Header{}
+		request.AddHeaders(betas, thinkingHeaders)
+		request.AddHeaders(betas, extra)
+		request.AddHeaders(betas, req.Headers)
+		plan = PlanThread(m.c.threads, ThreadKey(m.c.name, m.c.baseURL, req.CacheKey), body, betas.Get(BetaHeader))
+	}
 
 	return agent.Authorized(ctx, m.c.auth, func(a agent.Authorization) (agent.StreamResponse, error) {
 		h := headers(a, m.c.key)
@@ -172,11 +191,14 @@ func (m *model) Stream(ctx context.Context, req agent.Request) (agent.StreamResp
 		request.AddHeaders(h, thinkingHeaders)
 		request.AddHeaders(h, extra)
 		request.AddHeaders(h, req.Headers)
+		if plan != nil {
+			return plan.Send(ctx, m.c.httpClient, m.c.name, url, h)
+		}
 		resp, err := post.JSON(ctx, m.c.httpClient, m.c.Name(), url, h, body)
 		if err != nil {
 			return nil, err
 		}
-		return eventStream(resp.Body, m.c.name), nil
+		return eventStream(resp.Body, m.c.name, nil), nil
 	})
 }
 
@@ -326,6 +348,22 @@ type ContentBlock struct {
 
 	// CacheControl contains prompt-cache hints.
 	CacheControl *message.CacheControl `json:"cache_control,omitempty"`
+}
+
+// MarshalJSON encodes b as its fields say, but that a thinking block always
+// names its thinking, which the API requires: a model that omits the text
+// of its thinking, as some do, signs an empty one.
+func (b ContentBlock) MarshalJSON() ([]byte, error) {
+	type plain ContentBlock
+	if b.Type != "thinking" || b.Thinking != "" {
+		return json.Marshal(plain(b))
+	}
+	// The outer fields hide the embedded ones of the same name.
+	return json.Marshal(struct {
+		Type     string  `json:"type"`
+		Thinking *string `json:"thinking"`
+		plain
+	}{b.Type, &b.Thinking, plain(b)})
 }
 
 // Source describes image or document data.
@@ -482,24 +520,62 @@ func buildUsage(input, cacheRead, cacheCreation, output int) agent.Usage {
 }
 
 // eventStream returns the stream of the Messages events of body,
-// which provider name sent, and closes body once the stream ends.
-func eventStream(body io.ReadCloser, name string) agent.StreamResponse {
-	st := &streamState{name: name, blocks: map[int]*blockState{}}
-	return agent.StreamEvents(body, st.Handle)
+// which provider name sent, and closes body once the stream ends. onStop,
+// when not nil, is told the response's Summary at its message_stop.
+func eventStream(body io.ReadCloser, name string, onStop func(Summary)) agent.StreamResponse {
+	return agent.StreamEvents(body, (&Events{Name: name, OnStop: onStop}).Handle)
 }
 
-// streamState tracks one Messages response stream.
-type streamState struct {
-	// name is the catalog ID of the provider that sends the stream, which
+// Events folds the events of one Messages response stream into the parts
+// of an agent.StreamResponse, one event at a time, as Handle takes them:
+// the server-sent events of the API, as a Client reads them, or the same
+// events as another client relays them, such as the CLI that package
+// agentsdk runs. The zero Events is ready to use, for a provider of no name.
+type Events struct {
+	// Name is the catalog ID of the provider that sends the stream, which
 	// the errors it reports name.
-	name   string
-	blocks map[int]*blockState
+	Name string
+	// ToolName, when set, returns the name that a tool call's parts give
+	// the tool a tool_use block names, such as flow's own name of a tool
+	// that the API knows by another.
+	ToolName func(string) string
+	// OnStop, when set, is told the Summary of the response at its
+	// message_stop, before the usage and the stop are yielded.
+	OnStop func(Summary)
 
-	stopReason   string
+	blocks  map[int]*blockState
+	summary Summary
+	reply   strings.Builder
+
 	inputTokens  int
 	cacheRead    int
 	cacheCreate  int
 	outputTokens int
+}
+
+// UsageIteration is one entry of the iterations of a response's usage: one
+// sampling of the model that wrote part of the response.
+type UsageIteration struct {
+	// Type is the kind of iteration, such as "message", or
+	// "fallback_message" for one a fallback model wrote.
+	Type string `json:"type"`
+}
+
+// Fallback reports whether a fallback model wrote the iteration.
+func (it UsageIteration) Fallback() bool { return it.Type == "fallback_message" }
+
+// Summary sums up a response as its stream ends it.
+type Summary struct {
+	// ID is the response's ID, as message_start gives it.
+	ID string
+	// StopReason is why the response stopped, as the API names it.
+	StopReason string
+	// Fallback reports that a fallback model wrote the response, as an
+	// entry of type fallback_message of its usage's iterations says.
+	Fallback bool
+	// Reply identifies the response, as ReplyDigest identifies the
+	// message that sends it back.
+	Reply string
 }
 
 // blockState tracks what one streamed content block needs when it stops: the
@@ -521,12 +597,16 @@ func (bs *blockState) ToolInput() json.RawMessage {
 
 // Handle folds one Messages event into the stream, yields the parts it
 // makes, and reports whether streaming should continue.
-func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, error) bool) bool {
+func (st *Events) Handle(event sse.Event, yield func(agent.StreamPart, error) bool) bool {
+	if st.blocks == nil {
+		st.blocks = make(map[int]*blockState)
+	}
 	data := []byte(event.Data)
 	switch event.Type {
 	case "message_start":
 		var ev struct {
 			Message struct {
+				ID    string `json:"id"`
 				Usage struct {
 					InputTokens              int `json:"input_tokens"`
 					OutputTokens             int `json:"output_tokens"`
@@ -538,6 +618,7 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		if json.Unmarshal(data, &ev) != nil {
 			return true
 		}
+		st.summary.ID = ev.Message.ID
 		st.inputTokens = ev.Message.Usage.InputTokens
 		st.cacheRead = ev.Message.Usage.CacheReadInputTokens
 		st.cacheCreate = ev.Message.Usage.CacheCreationInputTokens
@@ -562,6 +643,7 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		bs := &blockState{kind: ev.ContentBlock.Type}
 		st.blocks[ev.Index] = bs
 
+		writeDigest(&st.reply, ev.ContentBlock.Type, ev.ContentBlock.Text, ev.ContentBlock.ID)
 		switch ev.ContentBlock.Type {
 		case "text":
 			if ev.ContentBlock.Text != "" {
@@ -580,6 +662,9 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		case "tool_use":
 			bs.toolID = ev.ContentBlock.ID
 			bs.toolName = ev.ContentBlock.Name
+			if st.ToolName != nil {
+				bs.toolName = st.ToolName(bs.toolName)
+			}
 			start := agent.ToolUseStart{ID: bs.toolID, Name: bs.toolName}
 			if c := ev.ContentBlock.Caller; len(c) > 0 && string(c) != "null" {
 				start.Metadata = message.ProtocolMetadata{MetadataKey: {CallerField: c}}
@@ -617,6 +702,7 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		}
 		switch ev.Delta.Type {
 		case "text_delta":
+			st.reply.WriteString(ev.Delta.Text)
 			if ev.Delta.Text != "" {
 				if !yield(agent.TextDelta{Block: agent.Block(ev.Index), Text: ev.Delta.Text}, nil) {
 					return false
@@ -666,17 +752,21 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 				StopReason string `json:"stop_reason"`
 			} `json:"delta"`
 			Usage struct {
-				InputTokens              int `json:"input_tokens"`
-				OutputTokens             int `json:"output_tokens"`
-				CacheReadInputTokens     int `json:"cache_read_input_tokens"`
-				CacheCreationInputTokens int `json:"cache_creation_input_tokens"`
+				InputTokens              int              `json:"input_tokens"`
+				OutputTokens             int              `json:"output_tokens"`
+				CacheReadInputTokens     int              `json:"cache_read_input_tokens"`
+				CacheCreationInputTokens int              `json:"cache_creation_input_tokens"`
+				Iterations               []UsageIteration `json:"iterations"`
 			} `json:"usage"`
 		}
 		if json.Unmarshal(data, &ev) != nil {
 			return true
 		}
 		if ev.Delta.StopReason != "" {
-			st.stopReason = ev.Delta.StopReason
+			st.summary.StopReason = ev.Delta.StopReason
+		}
+		if slices.ContainsFunc(ev.Usage.Iterations, UsageIteration.Fallback) {
+			st.summary.Fallback = true
 		}
 		// Prefer nonzero cumulative usage from message_delta.
 		if ev.Usage.OutputTokens > 0 {
@@ -693,12 +783,17 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		}
 
 	case "message_stop":
+		if st.OnStop != nil {
+			s := st.summary
+			s.Reply = st.reply.String()
+			st.OnStop(s)
+		}
 		if !yield(buildUsage(st.inputTokens, st.cacheRead, st.cacheCreate, st.outputTokens), nil) {
 			return false
 		}
 
 		var stopReason agent.StopReason
-		switch st.stopReason {
+		switch st.summary.StopReason {
 		case "end_turn":
 			stopReason = agent.StopEndTurn
 		case "max_tokens":
@@ -706,7 +801,7 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		case "tool_use":
 			stopReason = agent.StopToolUse
 		default:
-			stopReason = agent.StopReason(st.stopReason)
+			stopReason = agent.StopReason(st.summary.StopReason)
 		}
 
 		yield(agent.Stop{Reason: stopReason}, nil)
@@ -721,7 +816,7 @@ func (st *streamState) Handle(event sse.Event, yield func(agent.StreamPart, erro
 		}
 		if json.Unmarshal(data, &ev) == nil && ev.Error.Message != "" {
 			yield(nil, &agent.ResponseError{
-				Provider:     st.name,
+				Provider:     st.Name,
 				StatusCode:   0,
 				Message:      ev.Error.Message,
 				ResponseBody: string(data),

@@ -59,14 +59,17 @@ type Options struct {
 //
 // The Responses endpoints of backendflow's provider also send the requests
 // of its login to its backend, as BackendURL says, and the requests of
-// SessionProviders name their session, as SessionProvider sends them. An
-// endpoint of another format or authentication has no provider.
+// SessionProviders name their session, as SessionProvider sends them. The
+// Messages providers of the endpoints that KeepsThreads reports send their
+// requests in message threads, which one messages.Threads keeps for them
+// all. An endpoint of another format or authentication has no provider.
 func Dialer(opts Options) agent.Dialer {
 	env := opts.Env
 	if env == nil {
 		env = os.Getenv
 	}
 	cloud := &adc.Credentials{Env: env, Client: opts.Client}
+	threads := messages.NewThreads()
 	var base http.RoundTripper
 	if opts.Client != nil {
 		base = opts.Client.Transport
@@ -88,8 +91,12 @@ func Dialer(opts Options) agent.Dialer {
 		var p agent.Provider
 		switch ep.Format {
 		case FormatMessages, FormatMessagesRawPredict:
-			p = messages.New(messages.Init{Name: name, Auth: az, Key: ep.Auth, BaseURL: ep.API, RawPredict: ep.Format == FormatMessagesRawPredict,
-				Cache: CachesPrompts(ep), HTTPClient: client})
+			init := messages.Init{Name: name, Auth: az, Key: ep.Auth, BaseURL: ep.API, RawPredict: ep.Format == FormatMessagesRawPredict,
+				Cache: CachesPrompts(ep), HTTPClient: client}
+			if KeepsThreads(ep) {
+				init.Threads = threads
+			}
+			p = messages.New(init)
 		case FormatResponses:
 			init := responses.Init{Name: name, Auth: az, Key: ep.Auth, BaseURL: ep.API, HTTPClient: client}
 			if t == backendflow.ProviderID {
@@ -117,6 +124,12 @@ func Dialer(opts Options) agent.Dialer {
 func CachesPrompts(ep gateway.Endpoint) bool {
 	return ep.Format == FormatMessages && strings.TrimSuffix(ep.API, "/") == messages.DefaultBaseURL
 }
+
+// KeepsThreads reports whether the Messages requests to ep go in message
+// threads, as messages.Init.Threads sends them: those to the format's own
+// API, at its base URL, as CachesPrompts finds them, since a cloud's raw
+// predict endpoint and a gateway may refuse the field.
+func KeepsThreads(ep gateway.Endpoint) bool { return CachesPrompts(ep) }
 
 // BackendURL returns the base URL that the requests of backendflow's login
 // go to, for its provider's Responses endpoint at api: the backend for the

@@ -94,7 +94,7 @@ func TestStream_ToolCalls(t *testing.T) {
 		blockStop(2),
 		event("message_delta", map[string]any{"delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]int{}}),
 		event("message_stop", map[string]any{}),
-	), "provider-b")
+	), "provider-b", nil)
 
 	var calls []Call
 	find := func(id string) *Call {
@@ -147,7 +147,7 @@ func TestStream_ToolCaller(t *testing.T) {
 		blockStop(1),
 		event("message_delta", map[string]any{"delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]int{}}),
 		event("message_stop", map[string]any{}),
-	), "provider-b").Collect()
+	), "provider-b", nil).Collect()
 	if err != nil {
 		t.Fatalf("collect: %v", err)
 	}
@@ -196,7 +196,7 @@ func TestStream_CollectsEveryBlock(t *testing.T) {
 		blockStop(2),
 		event("message_delta", map[string]any{"delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]int{"output_tokens": 30}}),
 		event("message_stop", map[string]any{}),
-	), "provider-b").Collect()
+	), "provider-b", nil).Collect()
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -643,7 +643,7 @@ func TestStream_RedactedThinking(t *testing.T) {
 		blockStop(2),
 		event("message_delta", map[string]any{"delta": map[string]any{"stop_reason": "tool_use"}, "usage": map[string]int{}}),
 		event("message_stop", map[string]any{}),
-	), "provider-b").Collect()
+	), "provider-b", nil).Collect()
 	if err != nil {
 		t.Fatalf("Collect: %v", err)
 	}
@@ -677,6 +677,7 @@ func TestToMessages_Reasoning(t *testing.T) {
 		agentMessage(message.ReasoningPart{Text: "I was thinking abo"}),
 		agentMessage(message.ReasoningPart{Text: "Another format's.", Metadata: message.TextMetadata("proto-b", SignatureField, "x")}),
 		agentMessage(message.ReasoningPart{Text: "  "}, message.ReasoningPart{}),
+		agentMessage(message.ReasoningPart{Metadata: signed("omitted")}, message.TextPart{Text: "Done."}),
 		agent.NewUserMessage("go on"),
 	})
 	// A message's content is its compact string or its blocks, each as JSON.
@@ -706,6 +707,8 @@ func TestToMessages_Reasoning(t *testing.T) {
 		{`{"type":"tool_result","tool_use_id":"toolu_1","content":"go.mod"}`},
 		{`{"type":"text","text":"I was thinking abo"}`},
 		{`{"type":"text","text":"Another format's."}`},
+		// Signed reasoning whose text the model omitted still names it.
+		{`{"type":"thinking","thinking":"","signature":"omitted"}`, `{"type":"text","text":"Done."}`},
 		{`"go on"`},
 	}
 	if !reflect.DeepEqual(got, want) {
