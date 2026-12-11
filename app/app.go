@@ -118,8 +118,9 @@ type Options struct {
 // Every provider of the catalog that they speak is registered, unless the
 // configuration disables it, at its catalog endpoint or the configuration's
 // base URL, with the providers and models of the models file over the
-// catalog. The settings that shape the app are read from the config file
-// now; the others whenever they are used. It fails when the config file
+// catalog, and then those the extensions add with extension.CatalogHook.
+// The settings that shape the app are read from the config file now; the
+// others whenever they are used. It fails when the config file
 // cannot be read, the models file cannot be read or merged into the
 // catalog, or an extension cannot be loaded. A models file that breaks
 // once the app runs is logged, and its last version that merged stays in
@@ -176,11 +177,12 @@ func New(ctx context.Context, conf *config.Service, opts Options) (*App, error) 
 	}
 	accounts, providers := opts.Accounts, opts.Providers
 	if accounts == nil || providers == nil {
+		read := catalogOverlay(overlay, exts)
 		if accounts == nil {
-			accounts = newAccounts(conf, func() *gateway.Catalog { return overlay.Apply(store.Get()) }, exts)
+			accounts = newAccounts(conf, func() *gateway.Catalog { return read(store.Get()) }, exts)
 		}
 		if providers == nil {
-			providers = newProviders(conf, store, overlay, accounts, exts)
+			providers = newProviders(conf, store, read, accounts, exts)
 		}
 	}
 

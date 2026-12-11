@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/unaquatic/catalog/gateway"
 	"github.com/unaquatic/catalog/gateway/gatewaytest"
 	"github.com/unaquatic/flow/agent"
+	"github.com/unaquatic/flow/agent/agenttest"
 	"github.com/unaquatic/flow/config"
 	"github.com/unaquatic/flow/extension"
 	"github.com/unaquatic/flow/extension/protocol"
@@ -135,6 +137,68 @@ func TestEnvKeys(t *testing.T) {
 	t.Setenv("GW_API_KEY", "")
 	if k, err := keys("gw"); k != "" || err != nil {
 		t.Errorf("gw key without GW_API_KEY = %q, %v, want none", k, err)
+	}
+}
+
+// localFormat is the format of the provider that catalogExtension adds,
+// which no API speaks.
+const localFormat gateway.Format = "local-format"
+
+// catalogExtension adds provider local to the catalog, of localFormat,
+// with the offerings of the first provider of the catalog it is given that
+// the models file added, and dials it.
+type catalogExtension struct{}
+
+// Name names the extension.
+func (catalogExtension) Name() string { return "catalog_test" }
+
+// Catalog returns c with provider local, which offers the models of
+// provider file, when c lists it.
+func (catalogExtension) Catalog(c *gateway.Catalog) *gateway.Catalog {
+	out := *c
+	out.Providers = maps.Clone(c.Providers)
+	out.Providers["local"] = gateway.Provider{
+		ID: "local", Name: "Local", Endpoint: gateway.Endpoint{Format: localFormat, API: "local"},
+		Models: maps.Clone(c.Providers["file"].Models),
+	}
+	return &out
+}
+
+// Dial returns a provider of local's format.
+func (catalogExtension) Dial(t agent.ProviderID, ep gateway.Endpoint, _ agent.Authorizer) (agent.Provider, bool) {
+	if ep.Format != localFormat {
+		return nil, false
+	}
+	return agenttest.Provider{ID: t, Gateway: &agenttest.Gateway{}}, true
+}
+
+// TestNew_CatalogHook checks that an app registers the provider that an
+// extension adds to the catalog, over the catalog with the models file
+// merged into it, and lists its models.
+func TestNew_CatalogHook(t *testing.T) {
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, config.FileName), []byte(`{"catalog_source":"http://127.0.0.1:1"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gatewaytest.WriteCache(t, home, protocoltest.FromAPI(t, providersCatalog))
+	if err := os.WriteFile(filepath.Join(home, catalog.ModelsFile), []byte(`{"providers": {"file": {
+		"endpoint": {"format": "`+string(gateway.FormatOpenAIChat)+`", "api": "http://file.example/v1", "auth": {"scheme": "bearer"}},
+		"models": {"model-x": {"limit": {"context": 32768, "output": 4096}}}
+	}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, err := New(t.Context(), config.NewService(home), Options{Extensions: []extension.Load{loadOf(catalogExtension{})}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if got := a.Accounts().Providers(); !slices.Equal(got, []agent.ProviderID{"local"}) {
+		t.Errorf("Providers = %v, want local alone, the one the extension dials", got)
+	}
+	models, err := a.providers.ListModels(t.Context(), "local")
+	if err != nil || len(models) != 1 || models[0].Model != "file/model-x" {
+		t.Errorf("local's models = %v, %v, want file/model-x, which the models file adds", models, err)
 	}
 }
 
