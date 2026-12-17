@@ -15,8 +15,9 @@ const ContextLabel = "Context"
 
 // SystemBox is the PartBox of a text part of a system message, the
 // instructions a session opens with and every request of it sends first: a
-// box like a tool call's, shown as /config and Ctrl+O show tool calls,
-// with ToolMarker as they have it. Its header is ContextLabel, with the
+// box like a tool call's, shown as /config shows tool calls, with
+// ToolMarker as they have it, but KeepCollapsed, so that only a click on its
+// header opens it, whatever Ctrl+O says. Its header is ContextLabel, with the
 // number of lines of the text after it as its Status, such as "[12 lines]",
 // and its details show the whole text, as the model is sent it.
 type SystemBox struct {
@@ -29,14 +30,15 @@ type SystemBox struct {
 
 var _ BoxContent = (*SystemBox)(nil)
 
-// NewSystemBox creates a collapsed system box, its header and text in fg and
-// its block on the theme's raised surface.
+// NewSystemBox creates a collapsed, KeepCollapsed system box, its header and
+// text in fg and its block on the theme's raised surface.
 func NewSystemBox(part message.TextPart, theme *style.Theme, fg style.Color) *SystemBox {
 	theme = themeOrDefault(theme)
 	b := &SystemBox{
 		PartBox: NewPartBox(theme, fg, theme.ResolveSurfaceRaised()),
 		Body:    NewToolBody(theme, fg, style.ColorTransparent),
 	}
+	b.KeepCollapsed = true
 	b.Content = b
 	b.Details.Add(b.Body)
 	b.SetPart(part)

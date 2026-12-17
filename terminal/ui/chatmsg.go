@@ -1158,7 +1158,7 @@ func (cm *ChatMessageBox) UpsertContentPart(seg *MessageSegment, id string, part
 const proseBlockPaddingY = 1
 
 // NewContentPart creates the widget for a content part. The text of a system
-// message shows in a SystemBox, collapsed as a tool call is, and its tool
+// message shows in a SystemBox, collapsed whatever Ctrl+O says, and its tool
 // definitions not at all.
 func (cm *ChatMessageBox) NewContentPart(part message.ContentPart) render.Renderable {
 	if p, ok := part.(message.TextPart); ok && cm.role == message.RoleSystem {
@@ -1445,15 +1445,15 @@ func (cm *ChatMessageBox) Boxes() iter.Seq[*PartBox] {
 // AdoptBox shows box, the PartBox of one of the bubble's parts or views, as
 // the bubble shows the others: with its blink, as its tool call style,
 // markers, and name color say, expanded as they are, or expanded whatever
-// they are when it is KeepExpanded, and spaced from the rows around it each
-// time its shape changes.
+// they are when it is KeepExpanded and collapsed when it is KeepCollapsed,
+// and spaced from the rows around it each time its shape changes.
 func (cm *ChatMessageBox) AdoptBox(box *PartBox) {
 	box.Blink = cm.Blink
 	box.SetStyle(cm.ExpandStyle)
 	box.SetMarker(cm.ToolMarkers)
 	box.SetNameFg(cm.ToolColor.Fg(cm.theme))
 	box.SetMarkerShape(cm.MarkerShape)
-	box.SetExpanded(cm.ToolsExpanded || box.KeepExpanded)
+	box.SetExpanded((cm.ToolsExpanded && !box.KeepCollapsed) || box.KeepExpanded)
 	// A click that expands the box, or collapses it, changes whether it
 	// stacks with the rows around it.
 	box.OnShapeChange = cm.SyncRows
@@ -1463,7 +1463,7 @@ func (cm *ChatMessageBox) AdoptBox(box *PartBox) {
 // that follows Ctrl+O, as FollowsToolsExpanded reports, such as its tool
 // calls and the changes of its steps, and of those added to it later. A box
 // already shown that way is left alone, so that it is not laid out and
-// painted again, and so is a KeepExpanded one.
+// painted again, and so are KeepExpanded and KeepCollapsed ones.
 func (cm *ChatMessageBox) SetToolsExpanded(expanded bool) {
 	cm.ToolsExpanded = expanded
 	for b := range cm.Boxes() {

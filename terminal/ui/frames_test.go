@@ -463,9 +463,9 @@ func TestTranscriptFrames(t *testing.T) {
 			systemTurn(ui)
 			clickSystem(ui, "s1")
 		}},
-		// Ctrl+O expands it with the tool calls, and the tool marker marks
-		// it as it marks them.
-		{name: "system_expanded_plain_marker", h: 15, add: func(ui *UI) {
+		// Ctrl+O expands the tool calls but leaves it collapsed, as it is
+		// long and opens every session: only a click opens it.
+		{name: "system_ctrl_o_collapsed", h: 10, add: func(ui *UI) {
 			systemTurn(ui)
 			expandTools(ui)
 		}},

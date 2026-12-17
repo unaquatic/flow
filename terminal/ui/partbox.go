@@ -97,6 +97,11 @@ type PartBox struct {
 	// and Ctrl+O leaves it as it is. A click on its header still expands
 	// and collapses it.
 	KeepExpanded bool
+	// KeepCollapsed shows the box collapsed whatever Ctrl+O says, as for
+	// the system prompt, which is long and opens every session: the
+	// transcript adopts it collapsed, and Ctrl+O leaves it as it is. A
+	// click on its header still expands and collapses it.
+	KeepCollapsed bool
 	// Marked reports whether the box shows Marker as /config says, as a
 	// tool call does.
 	Marked bool
@@ -430,8 +435,10 @@ func (b *PartBox) ShowOpen() {
 func (b *PartBox) ToggleExpanded() { b.SetExpanded(!b.Expanded) }
 
 // FollowsToolsExpanded reports whether Ctrl+O expands and collapses the box:
-// whether it is Expandable and not KeepExpanded.
-func (b *PartBox) FollowsToolsExpanded() bool { return b.Expandable && !b.KeepExpanded }
+// whether it is Expandable, and neither KeepExpanded nor KeepCollapsed.
+func (b *PartBox) FollowsToolsExpanded() bool {
+	return b.Expandable && !b.KeepExpanded && !b.KeepCollapsed
+}
 
 // ToggleInPlace shows or hides Details as a click on the header does,
 // keeping the header on the row it was clicked on. A scroll box that holds
