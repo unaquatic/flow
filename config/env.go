@@ -40,6 +40,10 @@ const (
 	// pnpm, which flow updates itself with. The launcher of flow's npm
 	// package sets it.
 	EnvManagedBy = "FLOW_MANAGED_BY"
+	// EnvClaudePath sets the claude command, Claude Code's CLI, that the
+	// claude-agent-sdk provider runs. Without it, flow looks for claude on
+	// the PATH and where Claude Code's installers put it.
+	EnvClaudePath = "FLOW_CLAUDE_PATH"
 )
 
 // An EnvVar is an environment variable that flow reads.
@@ -63,6 +67,7 @@ func EnvVars() []EnvVar {
 		{Name: EnvServerUsername, Usage: "User name that goes with the server password (default flow)"},
 		{Name: EnvDisableAutoUpdate, Usage: "Stop checking for and installing updates in the background"},
 		{Name: EnvManagedBy, Usage: "Package manager that installed flow, npm or pnpm (set by its npm launcher)"},
+		{Name: EnvClaudePath, Usage: "Path of the claude command that the claude-agent-sdk provider runs"},
 	}
 }
 

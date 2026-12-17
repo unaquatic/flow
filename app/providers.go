@@ -28,19 +28,36 @@ func newAccounts(conf *config.Service, cat func() *gateway.Catalog, exts []exten
 	})
 }
 
-// newProviders returns the providers of the catalog in store, with the
-// models file of overlay over it, whose request formats an
-// extension.DialHook of exts speaks, unless the configuration of conf
-// disables them, at their catalog endpoints or the configuration's base
-// URLs, authorized by accounts.
-func newProviders(conf *config.Service, store *gateway.Store, overlay *catalog.Overlay, accounts *agent.Accounts, exts []extension.Extension) *agent.Providers {
+// newProviders returns the providers of the catalog in store, as overlay
+// returns it, whose request formats an extension.DialHook of exts speaks,
+// unless the configuration of conf disables them, at their catalog
+// endpoints or the configuration's base URLs, authorized by accounts.
+func newProviders(conf *config.Service, store *gateway.Store, overlay func(*gateway.Catalog) *gateway.Catalog, accounts *agent.Accounts, exts []extension.Extension) *agent.Providers {
 	return agent.NewProviders(agent.ProviderOptions{
 		Catalog:  store,
-		Overlay:  overlay.Apply,
+		Overlay:  overlay,
 		Dial:     dialer(exts),
 		Auth:     accounts.For,
 		Settings: providerSettings(conf),
 	})
+}
+
+// catalogOverlay returns what the app reads in place of the catalog of its
+// store: the catalog with the models file of overlay merged into it, and
+// then the providers that the extension.CatalogHook of each of exts adds,
+// in order.
+func catalogOverlay(overlay *catalog.Overlay, exts []extension.Extension) func(*gateway.Catalog) *gateway.Catalog {
+	var hooks []extension.CatalogHook
+	for h := range extension.Hooks[extension.CatalogHook](exts) {
+		hooks = append(hooks, h)
+	}
+	return func(c *gateway.Catalog) *gateway.Catalog {
+		c = overlay.Apply(c)
+		for _, h := range hooks {
+			c = h.Catalog(c)
+		}
+		return c
+	}
 }
 
 // newCatalog returns the store of the catalog, flow's source of truth for

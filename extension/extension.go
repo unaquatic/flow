@@ -7,6 +7,7 @@
 //     provider is to see them.
 //   - Behaviour: the hooks below: DialHook and LoginHook, whose providers
 //     and logins the app runs the model and authorizes its requests with,
+//     CatalogHook, whose providers the app adds to the catalog,
 //     ToolHook, whose tools the app offers the model from the start,
 //     SystemHook, whose sections the system prompt of a new session holds,
 //     ExpandHook, whose text takes the place of a prompt's, and the
@@ -198,6 +199,20 @@ type DialHook interface {
 	// whether the extension speaks ep's request format and authentication,
 	// as agent.Dialer does.
 	Dial(t agent.ProviderID, ep gateway.Endpoint, az agent.Authorizer) (agent.Provider, bool)
+}
+
+// CatalogHook adds providers, and their models, to the catalog: those of an
+// extension that makes providers the catalog does not list, such as one
+// that runs a local program rather than calling an API, whose DialHook then
+// speaks their endpoints. The app applies the hooks of its extensions, in
+// the order it loaded them, over the catalog with the models file merged
+// into it, whenever it reads the catalog.
+type CatalogHook interface {
+	Extension
+	// Catalog returns c with the extension's providers added. It must not
+	// change c, and may return it. It runs on every read of the catalog,
+	// so for the same c it should return what it made of c before.
+	Catalog(c *gateway.Catalog) *gateway.Catalog
 }
 
 // LoginHook adds the login flows of the providers whose accounts the

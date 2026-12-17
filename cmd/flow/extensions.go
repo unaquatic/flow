@@ -6,6 +6,7 @@ import (
 
 	"github.com/unaquatic/flow/app"
 	"github.com/unaquatic/flow/extension"
+	"github.com/unaquatic/flow/extension/agentsdk"
 	demoui "github.com/unaquatic/flow/extension/demo/ui"
 	"github.com/unaquatic/flow/extension/protocol"
 	"github.com/unaquatic/flow/extension/skills"
@@ -33,7 +34,7 @@ var extensions = extensionsWith(tools.Load, false)
 // Load of the tools.Selection a printed run's flags make, and without the
 // skills extension when noSkills is set, as --no-skills asks.
 func extensionsWith(toolsLoad extension.Load, noSkills bool) []extension.Load {
-	loads := []extension.Load{protocol.Load, toolsLoad}
+	loads := []extension.Load{protocol.Load, agentsdk.Load, toolsLoad}
 	if !noSkills {
 		loads = append(loads, skills.Load)
 	}

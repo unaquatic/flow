@@ -225,9 +225,9 @@ func TestBackendURL(t *testing.T) {
 }
 
 // TestCachesPrompts checks that the Messages requests to the format's own
-// API alone turn on automatic prompt caching: not those to a proxy the
-// configuration moves the endpoint to, a cloud's raw predict endpoint, or
-// an endpoint of another format.
+// API alone turn on automatic prompt caching, and go in message threads:
+// not those to a proxy the configuration moves the endpoint to, a cloud's
+// raw predict endpoint, or an endpoint of another format.
 func TestCachesPrompts(t *testing.T) {
 	for _, tt := range []struct {
 		ep   gateway.Endpoint
@@ -241,6 +241,9 @@ func TestCachesPrompts(t *testing.T) {
 	} {
 		if got := CachesPrompts(tt.ep); got != tt.want {
 			t.Errorf("CachesPrompts(%s at %s) = %v, want %v", tt.ep.Format, tt.ep.API, got, tt.want)
+		}
+		if got := KeepsThreads(tt.ep); got != tt.want {
+			t.Errorf("KeepsThreads(%s at %s) = %v, want %v", tt.ep.Format, tt.ep.API, got, tt.want)
 		}
 	}
 }
