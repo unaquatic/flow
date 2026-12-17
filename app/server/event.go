@@ -99,10 +99,14 @@ func (s *Server) streamRun(w http.ResponseWriter, r *http.Request, run iter.Seq2
 		}
 		if stream == nil {
 			stream = s.StartStream(w)
-			// The run holds the session now, so that Stop stops this run
-			// alone. Without it, a client that left would be noticed only
-			// as the next event came.
-			defer context.AfterFunc(r.Context(), s.session(r).Stop)()
+			// The run holds the session now: its operation is the one in
+			// progress. Without this, a client that left would be noticed
+			// only as the next event came. It cancels this operation alone,
+			// not the session's: the run lets go of the session before it
+			// ends, and the next operation must not stop with this client.
+			if op := s.app.Operation(sessionID(r)); op != nil {
+				defer context.AfterFunc(r.Context(), op.Cancel)()
+			}
 			defer stream.KeepAlive(s.opts.heartbeat())()
 		}
 		// Leaving the loop stops the run.

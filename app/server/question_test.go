@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -246,6 +247,10 @@ func TestQuestionStreamClientLeaves(t *testing.T) {
 	if ended := questionEnded(t, awaitSSE(t, events, app.TypeQuestionEnded)); ended.Outcome != app.QuestionStopped {
 		t.Errorf("ended = %+v, want stopped", ended)
 	}
+	// The call ends as a stopped command does.
+	if st, ok := awaitToolEnd(t, events).State.(message.ToolStateError); !ok || st.Error != "[cancelled]" {
+		t.Errorf("call ended %+v, want it failed as [cancelled] alone", st)
+	}
 	awaitSSE(t, events, app.TypeAgentEnded)
 	done := make(chan error, 1)
 	go func() { done <- a.Session(sess.ID).Wait() }()
@@ -256,5 +261,73 @@ func TestQuestionStreamClientLeaves(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the run still holds the session after its client left")
+	}
+}
+
+// endBlockingWriter is the response of a streamed run whose client takes
+// every write but that of the run's end, session.agent.ended, which waits
+// until Release is closed. Ending is closed once that write starts.
+type endBlockingWriter struct {
+	header  http.Header
+	Ending  chan struct{}
+	Release chan struct{}
+	once    sync.Once
+}
+
+func (w *endBlockingWriter) Header() http.Header { return w.header }
+
+func (w *endBlockingWriter) WriteHeader(int) {}
+
+func (w *endBlockingWriter) Write(p []byte) (int, error) {
+	if strings.Contains(string(p), string(app.TypeAgentEnded)) {
+		w.once.Do(func() { close(w.Ending) })
+		<-w.Release
+	}
+	return len(p), nil
+}
+
+func (w *endBlockingWriter) Flush() {}
+
+// TestStreamClientLeavesStopsItsRunAlone checks that a client that leaves a
+// streamed run once the run has let go of the session, as it writes the
+// run's end, stops nothing else: not an operation that holds the session
+// since.
+func TestStreamClientLeavesStopsItsRunAlone(t *testing.T) {
+	ts, a, _ := newGenerateServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, messagesReply)
+	})
+	sess := createSession(t, ts)
+	body, _ := json.Marshal(SendRequest{Text: "hi", Stream: true})
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	req := httptest.NewRequestWithContext(ctx, "POST", "/session/"+string(sess.ID)+"/message", bytes.NewReader(body))
+	req.SetPathValue("id", string(sess.ID))
+	w := &endBlockingWriter{header: http.Header{}, Ending: make(chan struct{}), Release: make(chan struct{})}
+	handled := make(chan struct{})
+	go func() {
+		defer close(handled)
+		New(a, Options{}).handleMessageSend(w, req)
+	}()
+	defer func() {
+		close(w.Release)
+		<-handled
+	}()
+
+	select {
+	case <-w.Ending:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the run did not end")
+	}
+	// The run has let go of the session; another operation takes it.
+	op, opCtx, err := a.Claim(t.Context(), sess.ID)
+	if err != nil {
+		t.Fatalf("claim the session the run let go of: %v", err)
+	}
+	defer a.Release(sess.ID, op)
+	leave()
+	select {
+	case <-opCtx.Done():
+		t.Fatal("the client that left stopped the operation that holds the session since its run let go of it")
+	case <-time.After(200 * time.Millisecond):
 	}
 }

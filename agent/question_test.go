@@ -11,8 +11,8 @@ import (
 )
 
 // TestQuestionCheck checks which answers a question takes: options it lists,
-// each once, and one thing at most unless it takes several, or nothing, as
-// a question left unanswered.
+// each once, one option at most unless it takes several, a typed text beside
+// them, or nothing, as a question left unanswered.
 func TestQuestionCheck(t *testing.T) {
 	one := agent.Question{Question: "Which?", Options: []agent.QuestionOption{{Label: "A"}, {Label: "B"}}}
 	many := one
@@ -27,7 +27,7 @@ func TestQuestionCheck(t *testing.T) {
 		"left unanswered":        {one, agent.Answer{}, true},
 		"blank text":             {one, agent.Answer{Text: "  "}, true},
 		"two options to one":     {one, agent.Answer{Options: []string{"A", "B"}}, false},
-		"option and text to one": {one, agent.Answer{Options: []string{"A"}, Text: "and"}, false},
+		"option and text to one": {one, agent.Answer{Options: []string{"A"}, Text: "and"}, true},
 		"unknown option":         {one, agent.Answer{Options: []string{"C"}}, false},
 		"several":                {many, agent.Answer{Options: []string{"A", "B"}, Text: "and more"}, true},
 		"option twice":           {many, agent.Answer{Options: []string{"A", "A"}}, false},

@@ -92,20 +92,23 @@ func TestQuestion_LeftUnanswered(t *testing.T) {
 func TestQuestion_Failures(t *testing.T) {
 	t.Run("dismissed", func(t *testing.T) {
 		out, err := runQuestion(t, t.Context(), &scriptedAsker{err: agent.ErrDismissed}, twoQuestions)
-		if err != nil || !out.IsError || !strings.HasSuffix(out.Text, "\n\n["+DismissedNote+"]") {
-			t.Errorf("output = %+v, err %v; want a failed run marked [%s]", out, err, DismissedNote)
+		if err != nil || !out.IsError || out.Text != "["+DismissedNote+"]" {
+			t.Errorf("output = %+v, err %v; want a failed run of [%s] alone", out, err, DismissedNote)
 		}
 	})
 	t.Run("no one to answer", func(t *testing.T) {
 		_, err := runQuestion(t, t.Context(), nil, twoQuestions)
-		if !errors.Is(err, agent.ErrNoAsker) || !strings.Contains(err.Error(), "best judgement") {
-			t.Errorf("err = %v, want ErrNoAsker telling the model to go on", err)
+		if !errors.Is(err, agent.ErrNoAsker) || err.Error() != agent.ErrNoAsker.Error() {
+			t.Errorf("err = %v, want ErrNoAsker alone", err)
 		}
 	})
 	t.Run("stopped", func(t *testing.T) {
-		_, err := runQuestion(t, t.Context(), &scriptedAsker{err: context.Canceled}, twoQuestions)
-		if agent.ToolErrorText(err) != "cancelled" {
-			t.Errorf("err = %v, want it cancelled", err)
+		// A stopped call reads as a stopped command does: [cancelled].
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		out, err := runQuestion(t, ctx, &scriptedAsker{err: context.Canceled}, twoQuestions)
+		if err != nil || !out.IsError || out.Text != "["+CancelledNote+"]" {
+			t.Errorf("output = %+v, err %v; want a failed run of [%s] alone", out, err, CancelledNote)
 		}
 	})
 	t.Run("answers that do not fit", func(t *testing.T) {

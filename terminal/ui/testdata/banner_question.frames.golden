@@ -3,12 +3,9 @@
 |                                                                        |
 |  Which database should the cache use?                                  |
 |                                                                        |
-|  [1] SQLite (Recommended)  Reuse the app database                      |
-|  [2] In memory             Fast, but lost on restart                   |
+|  [1] SQLite (Recommended)      Reuse the app database                  |
+|  [2] In memory                 Fast, but lost on restart               |
 |  [3] Type your own answer                                              |
-|                                                                        |
-|  [-] Next                                                              |
-|                                                                        |
 |                                                                        |
 |                                                                        |
 === fg ===
@@ -16,12 +13,9 @@
 |                                                                        |
 |  AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA                                  |
 |                                                                        |
-|  CCC CCCCCC CCCCCCCCCCCCC  CCCCC CCC CCC CCCCCCCC                      |
-|  AAA AA AAAAAA             BBBBB BBB BBBB BB BBBBBBB                   |
+|  CCC CCCCCC CCCCCCCCCCCCC      CCCCC CCC CCC CCCCCCCC                  |
+|  AAA AA AAAAAA                 BBBBB BBB BBBB BB BBBBBBB               |
 |  AAA AAAA AAAA AAA AAAAAA                                              |
-|                                                                        |
-|  AAA AAAA                                                              |
-|                                                                        |
 |                                                                        |
 |                                                                        |
 === bg ===
@@ -30,9 +24,6 @@
 |                                                                        |
 |                                                                        |
 |░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
-|                                                                        |
-|                                                                        |
-|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |

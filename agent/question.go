@@ -35,7 +35,7 @@ type QuestionOption struct {
 }
 
 // Answer is what the user answered a Question: the options they picked, the
-// text they typed, or both, when the question takes several. An Answer that
+// text they typed, or both, the text beside the options. An Answer that
 // picks nothing, as Unanswered reports, is a question the user left
 // unanswered.
 type Answer struct {
@@ -72,12 +72,12 @@ func (a Answer) String() string {
 }
 
 // Check reports why a does not answer q, or nil when it does: it picks
-// only options that q lists, each once, and, unless q is Multiple, one thing
-// at most, an option or a typed text. One that picks nothing leaves q
-// unanswered, which the user may.
+// only options that q lists, each once, and, unless q is Multiple, one
+// option at most, beside which the user may type a text of their own. One
+// that picks nothing leaves q unanswered, which the user may.
 func (q Question) Check(a Answer) error {
-	if n := a.Choices(); n > 1 && !q.Multiple {
-		return fmt.Errorf("%d answers to a question that takes one", n)
+	if n := len(a.Options); n > 1 && !q.Multiple {
+		return fmt.Errorf("%d options picked of a question that takes one", n)
 	}
 	for i, label := range a.Options {
 		if !slices.ContainsFunc(q.Options, func(o QuestionOption) bool { return o.Label == label }) {

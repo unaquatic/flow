@@ -23,6 +23,10 @@ const (
 // user dismissed, in brackets, as FailedToolRun writes it.
 const DismissedNote = "dismissed"
 
+// CancelledNote is the marker that is the whole output of a question call
+// whose run stopped before anyone answered it, as of a stopped command.
+const CancelledNote = "cancelled"
+
 // AnswersKey is the key of the answers in the metadata of a completed
 // question call, as QuestionAnswers reads them.
 const AnswersKey = "answers"
@@ -30,37 +34,35 @@ const AnswersKey = "answers"
 // Question returns a tool that puts questions to the user, through the
 // agent.Asker of its call, as agent.AskUser asks them, and waits for the
 // answers, which it returns as AnswersText writes them, and as metadata
-// under AnswersKey. A call the user dismisses fails with DismissedNote, and
-// one in a run where no one can answer, as a printed one, fails at once.
+// under AnswersKey. A call the user dismisses fails with DismissedNote, one
+// whose run stops first with CancelledNote, and one in a run where no one
+// can answer, as a printed one, fails at once.
 func Question() agent.Tool {
 	option := agent.PropertySchema{
 		Type: "object",
 		Properties: map[string]agent.PropertySchema{
-			"label":       {Type: "string", Description: "The option's text, in a few words."},
-			"description": {Type: "string", Description: "What picking the option means."},
+			"label":       {Type: "string", Description: "A few words."},
+			"description": {Type: "string", Description: "What picking it means."},
 		},
 		Required: []string{"label"},
 	}
 	return agent.Tool{
 		Name: "question",
-		Description: "Ask the user one or more questions and wait for the answers. Use it when you need the user's preferences, a choice between approaches, or facts only they know, before you go on. " +
-			"Do not use it for what you can find out yourself, or to ask for permission to go on. " +
-			fmt.Sprintf("Ask at most %d questions in a call, each with at most %d short options. ", MaxQuestions, MaxOptions) +
-			"Put the option you recommend first, with \"(Recommended)\" at the end of its label, and set multiple when more than one option may apply. " +
-			"The user may leave a question unanswered; go on with your best judgement for it. " +
-			"The user can always type an answer of their own, so add no \"Other\" option; a question with no options takes a typed answer alone. Returns the answers.",
+		Description: "Ask the user questions and wait for the answers. " +
+			"Use it for preferences, choices between approaches, or facts only the user knows.",
 		Schema: agent.InputSchema{
 			Type: "object",
 			Properties: map[string]agent.PropertySchema{
 				"questions": {
 					Type:        "array",
-					Description: "The questions to ask, in order.",
+					Description: fmt.Sprintf("At most %d.", MaxQuestions),
 					Items: &agent.PropertySchema{
 						Type: "object",
 						Properties: map[string]agent.PropertySchema{
-							"question": {Type: "string", Description: "The whole question, such as \"Which database should the cache use?\"."},
-							"header":   {Type: "string", Description: "A short label of the question, at most 30 characters, such as \"Cache DB\"."},
-							"options":  {Type: "array", Description: "The answers to pick from, in order.", Items: &option},
+							"question": {Type: "string", Description: "The full question."},
+							"header":   {Type: "string", Description: "A short label, such as \"Cache DB\"."},
+							"options": {Type: "array", Items: &option, Description: fmt.Sprintf("At most %d. ", MaxOptions) +
+								"Put the one you recommend first, ending its label with \"(Recommended)\"."},
 							"multiple": {Type: "boolean", Description: "Let the user pick more than one option."},
 						},
 						Required: []string{"question", "header", "options"},
@@ -81,9 +83,13 @@ func Question() agent.Tool {
 			answers, err := agent.AskUser(ctx, qs)
 			switch {
 			case errors.Is(err, agent.ErrDismissed):
-				return agent.FailedToolRun("The user dismissed the questions without answering. Do not ask them again; go on with your best judgement, or ask in your reply.", DismissedNote), nil
+				return agent.FailedToolRun("", DismissedNote), nil
 			case errors.Is(err, agent.ErrNoAsker):
-				return agent.ToolOutput{}, fmt.Errorf("%w; go on with your best judgement, and say what you assumed", err)
+				return agent.ToolOutput{}, err
+			case ctx.Err() != nil:
+				// The run stopped before anyone answered, as a stopped
+				// command is cancelled.
+				return agent.FailedToolRun("", CancelledNote), nil
 			case err != nil:
 				return agent.ToolOutput{}, err
 			}

@@ -413,7 +413,7 @@ func TestToolBox_QuestionShowsAnswers(t *testing.T) {
 	var stored map[string]any
 	data, _ := json.Marshal(out.Metadata)
 	json.Unmarshal(data, &stored)
-	dismissed := agent.FailedToolRun("The user dismissed the questions.", builtin.DismissedNote).Text
+	dismissed := agent.FailedToolRun("", builtin.DismissedNote).Text
 
 	// Each question is numbered, with an answer line under it, which a
 	// question with no answer fills with ui.NotAnswered.

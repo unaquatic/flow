@@ -562,7 +562,7 @@ func TestTranscriptFrames(t *testing.T) {
 		// right, under [dismissed].
 		{name: "agent_tool_question_dismissed", w: 72, h: 8, add: func(ui *UI) {
 			questionTurn(ui, func(in json.RawMessage) message.ToolState {
-				return message.ToolStateError{Input: in, Error: agent.FailedToolRun("The user dismissed the questions.", "dismissed").Text}
+				return message.ToolStateError{Input: in, Error: agent.FailedToolRun("", "dismissed").Text}
 			})
 		}},
 		// Hiding the tool marker in /config leaves the padding before each
@@ -2106,14 +2106,24 @@ func TestMenuFrames(t *testing.T) {
 		}},
 		// A question the model asks opens in the banner: its header, which
 		// of how many questions it is, and its keys, then the question, and
-		// its options, numbered, each with what it means, the row that types
-		// an answer of the user's own, and Next. The input is hidden.
-		{name: "banner_question", h: 12, open: func(ui *UI) {
+		// its options, numbered, each with what it means, and last the row
+		// that types an answer of the user's own. The input is hidden.
+		{name: "banner_question", h: 9, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+		}},
+		// On a question that takes one, the option picked and the typed
+		// answer beside it are both marked, the column after them where it
+		// was.
+		{name: "banner_question_picked", h: 9, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+			ui.Apply(ui.service.ChooseQuestionRow(CustomRow))
+			ui.Apply(ui.service.SubmitQuestionText("Redis, it is deployed already"))
+			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
+			ui.Apply(ui.service.MoveQuestion(-1))
 		}},
 		// The options of a question that takes several are check boxes,
 		// checked as space or enter checks them.
-		{name: "banner_question_multiple", h: 13, open: func(ui *UI) {
+		{name: "banner_question_multiple", h: 10, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
 			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
 			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(0)))
@@ -2126,12 +2136,12 @@ func TestMenuFrames(t *testing.T) {
 			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
 			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(0)))
 			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(2)))
-			ui.Apply(ui.service.ChooseQuestionRow(NextRow))
+			ui.Apply(ui.service.MoveQuestion(1))
 		}},
 		// Enter on the row that types an answer focuses the input under the
 		// rows, which stay as they were, the custom row selected; enter
 		// there gives the focus back.
-		{name: "banner_question_typing", h: 12, open: func(ui *UI) {
+		{name: "banner_question_typing", h: 10, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
 			ui.Apply(ui.service.ChooseQuestionRow(CustomRow))
 			ui.input.InsertText("Redis, it is deployed already")
