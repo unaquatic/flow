@@ -48,6 +48,7 @@ func (s *Server) handleQuestionDismiss(w http.ResponseWriter, r *http.Request) {
 type AnswerRequest struct {
 	// Answers are the answers to the request's questions, one per question,
 	// in order: the labels of the options picked, the text typed, or both,
-	// for a question that takes several.
+	// for a question that takes several. An empty answer, {}, leaves its
+	// question unanswered.
 	Answers []agent.Answer `json:"answers"`
 }

@@ -69,6 +69,23 @@ func TestQuestion_Answered(t *testing.T) {
 	}
 }
 
+// TestQuestion_LeftUnanswered checks that a question the user left
+// unanswered, with an answer that picks nothing, is listed as not answered,
+// beside the others' answers.
+func TestQuestion_LeftUnanswered(t *testing.T) {
+	answers := []agent.Answer{{}, {Options: []string{"go vet"}}}
+	out, err := runQuestion(t, t.Context(), &scriptedAsker{answers: answers}, twoQuestions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "The user answered your questions.\n\n" +
+		"Which database should the cache use?\n- " + NotAnsweredItem + "\n\n" +
+		"Which checks should run before commit?\n- go vet"
+	if out.Text != want || out.IsError {
+		t.Errorf("output = %q (error %v), want %q", out.Text, out.IsError, want)
+	}
+}
+
 // TestQuestion_Failures checks how a call ends when the user dismisses it,
 // when no one can answer, when the run stops, and when the answers do not
 // fit the questions.

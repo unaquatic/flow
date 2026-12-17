@@ -23,7 +23,6 @@ package ui
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -95,12 +94,21 @@ func (*Extension) FormatTool(call message.ToolPart) (ui.ToolView, bool) {
 // user's answers.
 const QuestionWaiting = "[waiting]"
 
+// QuestionAnswerIndent starts each answer line of a question call's box, so
+// that the answer lines up with the text of the question above it, after
+// its number, such as "[1] ".
+const QuestionAnswerIndent = "    "
+
 // QuestionView returns how a question call shows: expanded whatever Ctrl+O
-// says, labelled "Question", the headers of its questions in the header, and
-// each question a line, muted once answered, with what the user picked and
-// typed after an arrow on the line below it, as "→ go vet, \"gofmt\"", the
-// typed text quoted, which stand for its output. While it waits, its status
-// is QuestionWaiting. A dismissed call shows its questions under the status
+// says, its header the label "Question" alone, as the indicator names the
+// call while it waits, and under it each question a line, numbered as
+// "[1]", muted once the call ends, and always an answer line below it,
+// lined up with the question's text by QuestionAnswerIndent: what the user
+// picked and typed, as agent.Answer.String gives it, such as
+// `go vet, "gofmt"`, or, muted, ui.NotAnswered for a question with no
+// answer, as while the call waits, once it is dismissed, or when the user
+// left it unanswered. The lines stand for its output. While it waits, its
+// status is QuestionWaiting. A dismissed call shows them under the status
 // "[dismissed]", and a call that failed otherwise why it failed. Input that
 // holds no valid questions shows as the box shows any call's.
 func QuestionView(call message.ToolPart) ui.ToolView {
@@ -114,13 +122,6 @@ func QuestionView(call message.ToolPart) ui.ToolView {
 		return view
 	}
 	view.KeepExpanded = true
-	headers := make([]string, 0, len(qs))
-	for _, q := range qs {
-		if q.Header != "" {
-			headers = append(headers, q.Header)
-		}
-	}
-	view.Summary = strings.Join(headers, ", ")
 
 	var answers []agent.Answer
 	switch state := call.State.(type) {
@@ -137,10 +138,12 @@ func QuestionView(call message.ToolPart) ui.ToolView {
 	// The questions stand out while they wait, and the answers once given.
 	ended := !Waiting(call)
 	for i, q := range qs {
-		view.Lines = append(view.Lines, ui.ToolLine{Text: q.Question, Muted: ended})
-		if i < len(answers) {
-			view.Lines = append(view.Lines, ui.ToolLine{Text: "→ " + AnswerText(answers[i])})
+		view.Lines = append(view.Lines, ui.ToolLine{Text: fmt.Sprintf("[%d] %s", i+1, q.Question), Muted: ended})
+		answer := ui.ToolLine{Text: QuestionAnswerIndent + ui.NotAnswered, Muted: true}
+		if i < len(answers) && !answers[i].Unanswered() {
+			answer = ui.ToolLine{Text: QuestionAnswerIndent + answers[i].String()}
 		}
+		view.Lines = append(view.Lines, answer)
 	}
 	return view
 }
@@ -153,17 +156,6 @@ func Waiting(call message.ToolPart) bool {
 		return true
 	}
 	return false
-}
-
-// AnswerText returns answer as a question call's box shows it: the labels
-// picked, and then the text typed, in quotes, on one line, separated by
-// commas.
-func AnswerText(a agent.Answer) string {
-	parts := slices.Clone(a.Options)
-	if text := strings.Join(strings.Fields(a.Text), " "); text != "" {
-		parts = append(parts, `"`+text+`"`)
-	}
-	return strings.Join(parts, ", ")
 }
 
 // TodoView returns how a todo call shows: expanded whatever Ctrl+O says, the

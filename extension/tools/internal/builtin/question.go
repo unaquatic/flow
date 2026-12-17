@@ -47,6 +47,7 @@ func Question() agent.Tool {
 			"Do not use it for what you can find out yourself, or to ask for permission to go on. " +
 			fmt.Sprintf("Ask at most %d questions in a call, each with at most %d short options. ", MaxQuestions, MaxOptions) +
 			"Put the option you recommend first, with \"(Recommended)\" at the end of its label, and set multiple when more than one option may apply. " +
+			"The user may leave a question unanswered; go on with your best judgement for it. " +
 			"The user can always type an answer of their own, so add no \"Other\" option; a question with no options takes a typed answer alone. Returns the answers.",
 		Schema: agent.InputSchema{
 			Type: "object",
@@ -152,9 +153,14 @@ func ParseQuestions(v any) ([]agent.Question, error) {
 	return qs, nil
 }
 
+// NotAnsweredItem is the item that a question left unanswered lists under
+// it in AnswersText.
+const NotAnsweredItem = "(not answered)"
+
 // AnswersText returns what a question call tells the model the user
 // answered qs: each question, a blank line apart, with what the user picked
-// below it, an item per line, and the text they typed marked as typed.
+// below it, an item per line, the text they typed marked as typed, or
+// NotAnsweredItem for a question they left unanswered.
 func AnswersText(qs []agent.Question, answers []agent.Answer) string {
 	var b strings.Builder
 	if len(qs) == 1 {
@@ -165,7 +171,8 @@ func AnswersText(qs []agent.Question, answers []agent.Answer) string {
 	for i, q := range qs {
 		b.WriteString("\n\n")
 		b.WriteString(q.Question)
-		if i >= len(answers) {
+		if i >= len(answers) || answers[i].Unanswered() {
+			b.WriteString("\n- " + NotAnsweredItem)
 			continue
 		}
 		for _, label := range answers[i].Options {

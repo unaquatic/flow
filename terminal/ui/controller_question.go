@@ -12,47 +12,71 @@ import (
 	"github.com/unaquatic/fluid/widget"
 )
 
-// QuestionRow identifies a row of the banner that shows a question: the
-// index of one of its options, or CustomRow.
+// QuestionRow identifies a row of the page of a question: the index of one
+// of its options, CustomRow, or NextRow.
 type QuestionRow int
 
-// CustomRow is the row that types an answer of the user's own, after the
-// question's options.
-const CustomRow QuestionRow = -1
+const (
+	// CustomRow is the row that types an answer of the user's own, after
+	// the question's options.
+	CustomRow QuestionRow = -1
+	// NextRow is the last row, which moves on to the next page.
+	NextRow QuestionRow = -2
+)
 
-// CustomAnswerLabel names CustomRow.
-const CustomAnswerLabel = "Type your own answer"
+// ReviewRow identifies a row of the review page: the index of a question,
+// whose answer it shows, or SubmitRow.
+type ReviewRow int
+
+// SubmitRow is the last row of the review page, which sends the answers.
+const SubmitRow ReviewRow = -1
+
+// The text of the rows and pages of a question banner.
+const (
+	// CustomAnswerLabel names CustomRow.
+	CustomAnswerLabel = "Type your own answer"
+	// NextLabel names NextRow.
+	NextLabel = "Next"
+	// SubmitLabel names SubmitRow.
+	SubmitLabel = "Submit"
+	// ActionMark leads the rows that act rather than answer, NextRow and
+	// SubmitRow, where an option shows its number or its check box.
+	ActionMark = "[*]"
+	// ReviewTitle heads the review page.
+	ReviewTitle = "Review"
+	// NotAnswered stands for the answer of a question that has none, on the
+	// review page and under the question in the transcript.
+	NotAnswered = "[no answer]"
+)
 
 // QuestionPlaceholder is what the empty input shows while it takes a typed
 // answer to a question.
 const QuestionPlaceholder = "Type your answer"
 
-// The keys the banner of a question names, beside HintMove: enter picks an
-// option of a question that takes one, and confirms the options checked of
-// one that takes several, whose options space checks; enter sends a typed
-// answer, and esc goes back from it to the options; the arrows, or tab, move
-// between the questions of a call that asks several; and esc dismisses them
-// all.
+// The keys the banner of a question names, beside HintMove: enter chooses
+// the row selected, and space checks an option of a question that takes
+// several; the arrows move between the pages; and esc dismisses the
+// questions. While the input holds the focus, enter takes what it holds as
+// the answer and gives the focus back to the rows, and esc gives it back
+// without the edit, as HintCancel names it.
 var (
 	HintChoose   = KeyHint{Key: "enter", Action: "choose"}
-	HintConfirm  = KeyHint{Key: "enter", Action: "confirm"}
 	HintToggle   = KeyHint{Key: "space", Action: "toggle"}
-	HintAnswer   = KeyHint{Key: "enter", Action: "answer"}
-	HintBack     = KeyHint{Key: "esc", Action: "back"}
-	HintQuestion = KeyHint{Key: "←/→", Action: "question"}
-	HintNext     = KeyHint{Key: "tab", Action: "question"}
+	HintDone     = KeyHint{Key: "enter", Action: "done"}
+	HintQuestion = KeyHint{Key: "←/→", Action: "page"}
 	HintDismiss  = KeyHint{Key: "esc", Action: "dismiss"}
 )
 
 // QuestionForm is the questions of a tool call that the banner puts to the
-// user, one at a time, and the answers given so far, which go to the app
-// once every question has one.
+// user, a page each, and then the review page, which lists the answers and
+// sends them, as SubmitRow does.
 type QuestionForm struct {
 	// Session is the session whose run asked the questions.
 	Session message.SessionID
 	// Request is the questions, as the app asked them.
 	Request app.QuestionRequest
-	// Index is the question the banner shows.
+	// Index is the page the banner shows: the index of a question, or the
+	// number of questions for the review page.
 	Index int
 	// Answers are the answers given so far, one per question; one that
 	// picks nothing is not given yet.
@@ -63,11 +87,14 @@ type QuestionForm struct {
 	// Texts are the answers typed so far to each question, which the
 	// input shows again as the user comes back to it.
 	Texts []string
-	// Typing reports that the input takes a typed answer to the question
-	// shown.
+	// Typing reports that the input holds the focus, and takes a typed
+	// answer to the question shown, as enter on CustomRow gives it the
+	// focus. The arrows then move its cursor, rather than through the rows
+	// and pages, until enter or esc gives the focus back.
 	Typing bool
-	// Row is the row the banner selects as it shows the question.
-	Row QuestionRow
+	// Row is the value of the row the banner selects as it shows the page,
+	// a QuestionRow or, on the review page, a ReviewRow.
+	Row any
 	// Stashed reports that the input's draft was set aside as the banner
 	// first opened, to be put back once the questions end.
 	Stashed bool
@@ -90,13 +117,24 @@ func NewQuestionForm(session message.SessionID, req app.QuestionRequest) *Questi
 	return f
 }
 
-// Question returns the question the banner shows.
+// Reviewing reports whether the banner shows the review page.
+func (f *QuestionForm) Reviewing() bool { return f.Index == len(f.Request.Questions) }
+
+// Question returns the question the banner shows. It must not be called on
+// the review page.
 func (f *QuestionForm) Question() agent.Question { return f.Request.Questions[f.Index] }
 
-// TypingNow reports whether the input takes a typed answer to the question
-// shown: as the user asked for it, or since the question offers no options.
+// Several reports whether the question shown takes several options.
+func (f *QuestionForm) Several() bool {
+	q := f.Question()
+	return q.Multiple && len(q.Options) > 0
+}
+
+// TypingNow reports whether the input holds the focus, as Typing says, on
+// the page of a question. A question with no options leaves the focus to
+// its rows too, until enter on CustomRow gives it to the input.
 func (f *QuestionForm) TypingNow() bool {
-	return f.Typing || len(f.Question().Options) == 0
+	return !f.Reviewing() && f.Typing
 }
 
 // Picked returns the answer that the options checked of the question shown,
@@ -113,10 +151,14 @@ func (f *QuestionForm) Picked() agent.Answer {
 	return a
 }
 
-// DefaultRow returns the row that the question shown selects as it shows:
-// the first option its answer picks, CustomRow when its answer was typed,
-// or else its first row.
-func (f *QuestionForm) DefaultRow() QuestionRow {
+// DefaultRow returns the row that the page shown selects as it shows. On a
+// question's page, it is the first option its answer picks, CustomRow when
+// its answer was typed, or else the first option. On the review page, it is
+// SubmitRow, whether or not each question has an answer.
+func (f *QuestionForm) DefaultRow() any {
+	if f.Reviewing() {
+		return SubmitRow
+	}
 	q, a := f.Question(), f.Answers[f.Index]
 	if len(a.Options) > 0 {
 		if i := slices.IndexFunc(q.Options, func(o agent.QuestionOption) bool { return o.Label == a.Options[0] }); i >= 0 {
@@ -126,15 +168,16 @@ func (f *QuestionForm) DefaultRow() QuestionRow {
 	if a.Text != "" {
 		return CustomRow
 	}
-	return 0
+	return QuestionRow(0)
 }
 
-// Unanswered returns the first question after the one shown, going round,
-// that has no answer yet, and false when every question has one.
-func (f *QuestionForm) Unanswered() (int, bool) {
+// NextUnanswered returns the first question after the one shown, going
+// round, other than it, that has no answer yet, and false when there is
+// none.
+func (f *QuestionForm) NextUnanswered() (int, bool) {
 	n := len(f.Answers)
-	for step := 1; step <= n; step++ {
-		if i := (f.Index + step) % n; f.Answers[i].Choices() == 0 {
+	for step := 1; step < n; step++ {
+		if i := (f.Index + step) % n; f.Answers[i].Unanswered() {
 			return i, true
 		}
 	}
@@ -175,17 +218,30 @@ func (s *Service) ShowPendingQuestion() []UIEvent {
 	return append(out, s.QuestionShown()...)
 }
 
-// QuestionShown returns the events that show the question of the open form
-// in the banner: its header, and which of how many questions it is, as
-// "Cache DB [1/2]", the question under it, and then its options, each
-// checked or not for a question that takes several, and CustomRow, with the
-// text typed so far after it, or, while the input takes a typed answer, the
-// input under the question, holding that text.
+// QuestionShown returns the events that show the page of the open form in
+// the banner, as QuestionPage or ReviewPage gives it.
 func (s *Service) QuestionShown() []UIEvent {
 	f := s.state.Question
 	if f == nil || s.state.Banner != QuestionBanner {
 		return nil
 	}
+	var ev EventBannerShow
+	if f.Reviewing() {
+		ev = ReviewPage(f)
+	} else {
+		ev = QuestionPage(f)
+	}
+	return []UIEvent{ev, EventInputHintChanged{}}
+}
+
+// QuestionPage returns the banner of the question that f shows: its header,
+// and which of how many questions it is, as "Cache DB [1/2]", the question
+// under it, and then its options, numbered as "[1]" for a question that
+// takes one, and checked or not, as CheckMark marks them, for one that takes
+// several, each with what it means at its right, then CustomRow, with the
+// text typed so far at its right, and last NextRow. While the input holds
+// the focus, it shows under the rows, holding that text.
+func QuestionPage(f *QuestionForm) EventBannerShow {
 	q, n := f.Question(), len(f.Request.Questions)
 	title := cmp.Or(q.Header, "Question")
 	if n > 1 {
@@ -195,42 +251,53 @@ func (s *Service) QuestionShown() []UIEvent {
 	ev := EventBannerShow{Title: title, Text: q.Question, Prominent: true}
 	if f.TypingNow() {
 		ev.Input, ev.Query = true, f.Texts[f.Index]
-		ev.Keys = []KeyHint{HintDismiss, HintAnswer}
-		if len(q.Options) > 0 {
-			ev.Keys[0] = HintBack
+		ev.Keys = []KeyHint{HintCancel, HintDone}
+	}
+	several := f.Several()
+	mark := func(i int, checked bool) string {
+		if several {
+			return CheckMark(checked)
 		}
-		if n > 1 {
-			ev.Keys = append(ev.Keys, HintNext)
-		}
-		return []UIEvent{ev, EventInputHintChanged{}}
+		return fmt.Sprintf("[%d]", i+1)
 	}
 	text := f.Texts[f.Index]
 	for i, o := range q.Options {
-		name := o.Label
-		if q.Multiple {
-			name = CheckMark(f.Checked[f.Index][i]) + " " + name
-		}
-		ev.Items = append(ev.Items, widget.SelectItem{Name: name, Description: o.Description, Value: QuestionRow(i)})
+		ev.Items = append(ev.Items, widget.SelectItem{Name: mark(i, f.Checked[f.Index][i]) + " " + o.Label, Description: o.Description, Value: QuestionRow(i)})
 	}
-	custom := CustomAnswerLabel
-	if q.Multiple {
-		custom = CheckMark(strings.TrimSpace(text) != "") + " " + custom
-	}
-	ev.Items = append(ev.Items, widget.SelectItem{Name: custom, Description: text, Value: CustomRow})
-	ev.SelectedIdx = int(f.Row)
-	if f.Row == CustomRow {
-		ev.SelectedIdx = len(q.Options)
+	ev.Items = append(ev.Items,
+		widget.SelectItem{Name: mark(len(q.Options), text != "") + " " + CustomAnswerLabel, Description: text, Value: CustomRow},
+		widget.SelectItem{Name: ActionMark + " " + NextLabel, Value: NextRow},
+	)
+	ev.SelectedIdx = slices.IndexFunc(ev.Items, func(item widget.SelectItem) bool { return item.Value == f.Row })
+	if ev.Keys != nil {
+		return ev
 	}
 	ev.Keys = []KeyHint{HintDismiss, HintMove}
-	if q.Multiple {
-		ev.Keys = append(ev.Keys, HintToggle, HintConfirm)
-	} else {
-		ev.Keys = append(ev.Keys, HintChoose)
+	if several {
+		ev.Keys = append(ev.Keys, HintToggle)
 	}
-	if n > 1 {
-		ev.Keys = append(ev.Keys, HintQuestion)
+	ev.Keys = append(ev.Keys, HintChoose, HintQuestion)
+	return ev
+}
+
+// ReviewPage returns the banner of the review page of f: ReviewTitle, then
+// a row for each question, numbered as "[1]", named by its header, with its
+// answer at its right, as agent.Answer.String gives it, or NotAnswered, and
+// last SubmitRow.
+func ReviewPage(f *QuestionForm) EventBannerShow {
+	ev := EventBannerShow{Title: ReviewTitle}
+	for i, q := range f.Request.Questions {
+		answer := f.Answers[i].String()
+		if f.Answers[i].Unanswered() {
+			answer = NotAnswered
+		}
+		name := fmt.Sprintf("[%d] %s", i+1, cmp.Or(q.Header, fmt.Sprintf("Question %d", i+1)))
+		ev.Items = append(ev.Items, widget.SelectItem{Name: name, Description: answer, Value: ReviewRow(i)})
 	}
-	return []UIEvent{ev, EventInputHintChanged{}}
+	ev.Items = append(ev.Items, widget.SelectItem{Name: ActionMark + " " + SubmitLabel, Value: SubmitRow})
+	ev.SelectedIdx = slices.IndexFunc(ev.Items, func(item widget.SelectItem) bool { return item.Value == f.Row })
+	ev.Keys = []KeyHint{HintDismiss, HintMove, HintChoose, HintQuestion}
+	return ev
 }
 
 // CheckMark returns the box an option that a question taking several shows
@@ -242,52 +309,79 @@ func CheckMark(checked bool) string {
 	return "[ ]"
 }
 
-// QuestionTyping reports whether the banner shows a question whose answer
-// the input takes, typed.
+// QuestionTyping reports whether the banner shows a question whose input
+// holds the focus, taking a typed answer.
 func (s *Service) QuestionTyping() bool {
 	f := s.state.Question
 	return f != nil && s.state.Banner == QuestionBanner && f.TypingNow()
 }
 
-// ChooseQuestionRow acts on the row of the question shown that value, an
-// item value of QuestionShown, identifies, as enter does: CustomRow lets
-// the input take a typed answer; an option answers a question that takes
-// one; and for a question that takes several, the options checked, and the
-// text typed, answer it, the option chosen checked first when nothing else
-// answers it. Once answered, the banner moves on to the next question with
-// no answer, or sends the answers once every question has one.
+// ShowQuestionPage shows page i of the open form: a question's, or, for the
+// number of questions, the review page, with its default row selected.
+func (s *Service) ShowQuestionPage(i int) []UIEvent {
+	f := s.state.Question
+	if f == nil || i < 0 || i > len(f.Request.Questions) {
+		return nil
+	}
+	f.Index, f.Typing = i, false
+	f.Row = f.DefaultRow()
+	return s.QuestionShown()
+}
+
+// ChooseQuestionRow acts on the row of the page shown that value, an item
+// value of QuestionShown, identifies, as enter does. On a question's page,
+// an option answers a question that takes one, and moves on, as
+// AnswerQuestion does, and checks or unchecks one of a question that takes
+// several, as ToggleQuestionRow does; CustomRow gives the focus to the
+// input, for a typed answer, which enter there gives back, as
+// SubmitQuestionText does; and NextRow shows the next page. On the review
+// page, a question's row shows its page, to change its answer, and
+// SubmitRow sends the answers as they stand, a question with none left
+// unanswered, as SubmitQuestion does.
 func (s *Service) ChooseQuestionRow(value any) []UIEvent {
 	f := s.state.Question
-	row, ok := value.(QuestionRow)
-	if f == nil || !ok {
+	if f == nil {
 		return nil
 	}
-	q := f.Question()
-	if row == CustomRow {
-		f.Typing, f.Row = true, CustomRow
-		return s.QuestionShown()
-	}
-	if int(row) < 0 || int(row) >= len(q.Options) {
-		return nil
-	}
-	f.Row = row
-	if !q.Multiple {
+	switch row := value.(type) {
+	case ReviewRow:
+		if !f.Reviewing() {
+			return nil
+		}
+		if row != SubmitRow {
+			return s.ShowQuestionPage(int(row))
+		}
+		return s.SubmitQuestion()
+	case QuestionRow:
+		if f.Reviewing() {
+			return nil
+		}
+		q := f.Question()
+		switch {
+		case row == NextRow:
+			return s.ShowQuestionPage(f.Index + 1)
+		case row == CustomRow:
+			f.Typing, f.Row = true, CustomRow
+			return s.QuestionShown()
+		case int(row) < 0 || int(row) >= len(q.Options):
+			return nil
+		case f.Several():
+			return s.ToggleQuestionRow(row)
+		}
+		f.Row = row
 		return s.AnswerQuestion(agent.Answer{Options: []string{q.Options[row].Label}})
 	}
-	if f.Picked().Choices() == 0 {
-		f.Checked[f.Index][row] = true
-	}
-	return s.AnswerQuestion(f.Picked())
+	return nil
 }
 
 // ToggleQuestionRow checks or unchecks the option of a question that takes
-// several that value identifies, as space does, and keeps it selected. On
-// CustomRow, it lets the input take a typed answer. It does nothing for a
-// question that takes one.
+// several that value identifies, as space does, which answers the question
+// with the options checked, and keeps it selected. On CustomRow, it lets the
+// input take a typed answer. It does nothing on another page.
 func (s *Service) ToggleQuestionRow(value any) []UIEvent {
 	f := s.state.Question
 	row, ok := value.(QuestionRow)
-	if f == nil || !ok || !f.Question().Multiple {
+	if f == nil || !ok || f.Reviewing() || !f.Several() {
 		return nil
 	}
 	if row == CustomRow {
@@ -298,93 +392,110 @@ func (s *Service) ToggleQuestionRow(value any) []UIEvent {
 		return nil
 	}
 	f.Checked[f.Index][row] = !f.Checked[f.Index][row]
+	f.Answers[f.Index] = f.Picked()
 	f.Row = row
 	return s.QuestionShown()
 }
 
-// SubmitQuestionText takes text, typed into the input, as the answer to
-// the question shown, beside the options checked of a question that takes
-// several, as enter does. A blank text answers nothing, and leaves the
-// input to take one, but for a question whose options checked answer it.
-func (s *Service) SubmitQuestionText(text string) []UIEvent {
+// PickQuestionNumber chooses the row numbered n on the page shown, as the
+// digit n does: on the page of a question that takes one, its option n, or
+// CustomRow after the last, and on the review page the question n. It does
+// nothing on the page of a question that takes several, whose rows are not
+// numbered.
+func (s *Service) PickQuestionNumber(n int) []UIEvent {
 	f := s.state.Question
-	if f == nil {
+	if f == nil || n < 1 {
 		return nil
 	}
-	f.Texts[f.Index] = strings.TrimSpace(text)
-	if !f.Question().Multiple {
-		if f.Texts[f.Index] == "" {
+	if f.Reviewing() {
+		if n > len(f.Request.Questions) {
 			return nil
 		}
-		return s.AnswerQuestion(agent.Answer{Text: f.Texts[f.Index]})
+		return s.ChooseQuestionRow(ReviewRow(n - 1))
 	}
-	a := f.Picked()
-	if a.Choices() == 0 {
+	options := len(f.Question().Options)
+	switch {
+	case f.Several() || n > options+1:
 		return nil
+	case n == options+1:
+		return s.ChooseQuestionRow(CustomRow)
 	}
-	return s.AnswerQuestion(a)
+	return s.ChooseQuestionRow(QuestionRow(n - 1))
 }
 
-// QuestionBack takes the input back from a typed answer to the options of
-// the question shown, as esc does, keeping text, what was typed, for when
-// the user comes back to it. A question with no options has nothing to go
-// back to, and esc dismisses the questions, as DismissQuestion does.
-func (s *Service) QuestionBack(text string) []UIEvent {
+// SubmitQuestionText takes text, typed into the input, as the answer of
+// CustomRow to the question shown, and gives the focus back to the rows,
+// CustomRow selected, as enter in the input does, so that the arrows move
+// through the rows and pages again. For a question that takes one, a text
+// answers it in place of an option picked, and a blank one leaves it with
+// no answer when it had a typed one. For a question that takes several, it
+// is one of the things checked, beside the options, CustomRow checked
+// unless the text is blank.
+func (s *Service) SubmitQuestionText(text string) []UIEvent {
 	f := s.state.Question
-	if f == nil {
+	if f == nil || !f.TypingNow() {
 		return nil
 	}
-	if len(f.Question().Options) == 0 {
-		return s.DismissQuestion()
-	}
 	f.Texts[f.Index] = strings.TrimSpace(text)
+	switch {
+	case f.Several():
+		f.Answers[f.Index] = f.Picked()
+	case f.Texts[f.Index] != "":
+		f.Answers[f.Index] = agent.Answer{Text: f.Texts[f.Index]}
+	case len(f.Answers[f.Index].Options) == 0:
+		f.Answers[f.Index] = agent.Answer{}
+	}
 	f.Typing, f.Row = false, CustomRow
 	return s.QuestionShown()
 }
 
-// MoveQuestion shows the question step places after the one shown, or
-// before it for a negative step, as ←/→ and tab do, keeping text, what the
-// input holds as a typed answer, as QuestionBack does. It stops at the
-// first and the last question.
-func (s *Service) MoveQuestion(step int, text string) []UIEvent {
+// QuestionBack gives the focus back from the input to the rows of the
+// question shown, CustomRow selected, as esc in the input does, without
+// the edit: the answer typed stays as it was before the input took the
+// focus.
+func (s *Service) QuestionBack() []UIEvent {
+	f := s.state.Question
+	if f == nil || !f.TypingNow() {
+		return nil
+	}
+	f.Typing, f.Row = false, CustomRow
+	return s.QuestionShown()
+}
+
+// MoveQuestion shows the page step places after the one shown, or before it
+// for a negative step, as ←/→ and tab do while the rows hold the focus. It
+// stops at the first question and at the review page.
+func (s *Service) MoveQuestion(step int) []UIEvent {
 	f := s.state.Question
 	if f == nil {
 		return nil
 	}
-	i := min(max(f.Index+step, 0), len(f.Request.Questions)-1)
+	i := min(max(f.Index+step, 0), len(f.Request.Questions))
 	if i == f.Index {
 		return nil
 	}
-	if f.TypingNow() {
-		f.Texts[f.Index] = strings.TrimSpace(text)
-	}
-	f.Index, f.Typing = i, false
-	f.Row = f.DefaultRow()
-	return s.QuestionShown()
+	return s.ShowQuestionPage(i)
 }
 
 // AnswerQuestion records a as the answer to the question shown, and moves
 // on to the next question with no answer, or, once every question has one,
-// sends the answers to the run, as SubmitQuestion does.
+// to the review page.
 func (s *Service) AnswerQuestion(a agent.Answer) []UIEvent {
 	f := s.state.Question
-	if f == nil {
+	if f == nil || f.Reviewing() {
 		return nil
 	}
 	f.Answers[f.Index] = a
-	f.Typing = false
-	next, ok := f.Unanswered()
-	if !ok {
-		return s.SubmitQuestion()
+	if next, ok := f.NextUnanswered(); ok {
+		return s.ShowQuestionPage(next)
 	}
-	f.Index = next
-	f.Row = f.DefaultRow()
-	return s.QuestionShown()
+	return s.ShowQuestionPage(len(f.Request.Questions))
 }
 
 // SubmitQuestion sends the answers of the open form to the run that asked
-// them, and closes the form. A run that no longer waits on them, as one
-// that stopped meanwhile, is told in a toast.
+// them, an empty one for each question left unanswered, which the run tells
+// the model was not answered, and closes the form. A run that no longer
+// waits on them, as one that stopped meanwhile, is told in a toast.
 func (s *Service) SubmitQuestion() []UIEvent {
 	f := s.state.Question
 	if f == nil {

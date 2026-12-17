@@ -35,7 +35,9 @@ type QuestionOption struct {
 }
 
 // Answer is what the user answered a Question: the options they picked, the
-// text they typed, or both, when the question takes several.
+// text they typed, or both, when the question takes several. An Answer that
+// picks nothing, as Unanswered reports, is a question the user left
+// unanswered.
 type Answer struct {
 	// Options are the labels of the options picked, in the order the
 	// question lists them.
@@ -54,14 +56,27 @@ func (a Answer) Choices() int {
 	return n
 }
 
-// Check reports why a does not answer q, or nil when it does: it must pick
-// something, only options that q lists, each once, and, unless q is
-// Multiple, one thing alone, an option or a typed text.
+// Unanswered reports whether a picks nothing: the question it answers was
+// left unanswered.
+func (a Answer) Unanswered() bool { return a.Choices() == 0 }
+
+// String returns a on one line, as the terminal UI shows it: the labels
+// picked, and then the text typed, in quotes, its runs of spaces joined into
+// one, separated by commas, as `go vet, staticcheck, "also gofmt"`.
+func (a Answer) String() string {
+	parts := slices.Clone(a.Options)
+	if text := strings.Join(strings.Fields(a.Text), " "); text != "" {
+		parts = append(parts, `"`+text+`"`)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// Check reports why a does not answer q, or nil when it does: it picks
+// only options that q lists, each once, and, unless q is Multiple, one thing
+// at most, an option or a typed text. One that picks nothing leaves q
+// unanswered, which the user may.
 func (q Question) Check(a Answer) error {
-	switch n := a.Choices(); {
-	case n == 0:
-		return errors.New("no answer")
-	case n > 1 && !q.Multiple:
+	if n := a.Choices(); n > 1 && !q.Multiple {
 		return fmt.Errorf("%d answers to a question that takes one", n)
 	}
 	for i, label := range a.Options {

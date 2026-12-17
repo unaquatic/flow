@@ -2105,22 +2105,32 @@ func TestMenuFrames(t *testing.T) {
 		}},
 		// A question the model asks opens in the banner: its header, which
 		// of how many questions it is, and its keys, then the question, and
-		// its options, each with what it means, and the row that types an
-		// answer of the user's own. The input is hidden.
-		{name: "banner_question", h: 11, open: func(ui *UI) {
+		// its options, numbered, each with what it means, the row that types
+		// an answer of the user's own, and Next. The input is hidden.
+		{name: "banner_question", h: 12, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
 		}},
-		// The options of a question that takes several are checked as space
-		// checks them, and enter confirms them.
-		{name: "banner_question_multiple", h: 12, open: func(ui *UI) {
+		// The options of a question that takes several are check boxes,
+		// checked as space or enter checks them.
+		{name: "banner_question_multiple", h: 13, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
 			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
 			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(0)))
 			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(2)))
 		}},
-		// The row that types an answer shows the input under the question,
-		// which takes the answer.
-		{name: "banner_question_typing", h: 8, open: func(ui *UI) {
+		// The last page lists each question's answer, and Submit sends
+		// them.
+		{name: "banner_question_review", h: 7, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
+			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(0)))
+			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(2)))
+			ui.Apply(ui.service.ChooseQuestionRow(NextRow))
+		}},
+		// Enter on the row that types an answer focuses the input under the
+		// rows, which stay as they were, the custom row selected; enter
+		// there gives the focus back.
+		{name: "banner_question_typing", h: 12, open: func(ui *UI) {
 			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
 			ui.Apply(ui.service.ChooseQuestionRow(CustomRow))
 			ui.input.InsertText("Redis, it is deployed already")

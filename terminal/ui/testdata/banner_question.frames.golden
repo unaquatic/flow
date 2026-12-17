@@ -1,24 +1,26 @@
 === text ===
-|■ Cache DB [1/2] [↑/↓ move] [enter choose] [←/→ question]               |
-|                 [esc dismiss]                                          |
+|■ Cache DB [1/2] [↑/↓ move] [enter choose] [←/→ page] [esc dismiss]     |
 |                                                                        |
 |  Which database should the cache use?                                  |
 |                                                                        |
-|  SQLite (Recommended)  Reuse the app database                          |
-|  In memory             Fast, but lost on restart                       |
-|  Type your own answer                                                  |
+|  [1] SQLite (Recommended)  Reuse the app database                      |
+|  [2] In memory             Fast, but lost on restart                   |
+|  [3] Type your own answer                                              |
+|  [*] Next                                                              |
+|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |
 === fg ===
-|A AAAAA AA AAAAA BBBB BBBBB BBBBBB BBBBBBB BBBB BBBBBBBBB               |
-|                 BBBB BBBBBBBB                                          |
+|A AAAAA AA AAAAA BBBB BBBBB BBBBBB BBBBBBB BBBB BBBBB BBBB BBBBBBBB     |
 |                                                                        |
 |  AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA                                  |
 |                                                                        |
-|  CCCCCC CCCCCCCCCCCCC  CCCCC CCC CCC CCCCCCCC                          |
-|  AA AAAAAA             BBBBB BBB BBBB BB BBBBBBB                       |
-|  AAAA AAAA AAA AAAAAA                                                  |
+|  CCC CCCCCC CCCCCCCCCCCCC  CCCCC CCC CCC CCCCCCCC                      |
+|  AAA AA AAAAAA             BBBBB BBB BBBB BB BBBBBBB                   |
+|  AAA AAAA AAAA AAA AAAAAA                                              |
+|  AAA AAAA                                                              |
+|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |
@@ -27,8 +29,9 @@
 |                                                                        |
 |                                                                        |
 |                                                                        |
-|                                                                        |
 |░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
+|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |

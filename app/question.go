@@ -232,7 +232,8 @@ func (s Session) Questions() []QuestionRequest {
 }
 
 // Answer answers question request id of the session with answers, one per
-// question, in order, which the run's tool call then returns. It reports
+// question, in order, which the run's tool call then returns; an answer that
+// picks nothing leaves its question unanswered. It reports
 // ErrNoQuestion when the session waits on no such request, as once another
 // client answered it, and ErrInvalidAnswer, leaving the request waiting,
 // when answers do not fit its questions, as agent.CheckAnswers tells. It

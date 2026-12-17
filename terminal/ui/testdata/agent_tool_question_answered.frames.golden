@@ -1,28 +1,28 @@
 === text ===
 |■ Two choices are yours.                |
 |                                        |
-|■ Question Cache DB, Checks             |
+|■ Question                              |
 |                                        |
-|  Which database should the cache use?  |
-|  → SQLite (Recommended)                |
-|  Which checks should run before        |
+|  [1] Which database should the cache   |
+|  use?                                  |
+|      SQLite (Recommended)              |
+|  [2] Which checks should run before    |
 |  commit?                               |
-|  → go vet, staticcheck, "also gofmt"   |
-|                                        |
-|■ Bash go test                          |
+|      go vet, staticcheck, "also        |
+|  gofmt"                                |
 |                                        |
 === fg ===
 |A BBB BBBBBBB BBB BBBBBB                |
 |                                        |
-|C CCCCCCCC CCCCC CCC CCCCCC             |
+|C CCCCCCCC                              |
 |                                        |
-|  CCCCC CCCCCCCC CCCCCC CCC CCCCC CCCC  |
-|  B BBBBBB BBBBBBBBBBBBB                |
-|  CCCCC CCCCCC CCCCCC CCC CCCCCC        |
+|  CCC CCCCC CCCCCCCC CCCCCC CCC CCCCC   |
+|  CCCC                                  |
+|      BBBBBB BBBBBBBBBBBBB              |
+|  CCC CCCCC CCCCCC CCCCCC CCC CCCCCC    |
 |  CCCCCCC                               |
-|  B BB BBBB BBBBBBBBBBBB BBBBB BBBBBB   |
-|                                        |
-|C CCCC CC CCCC                          |
+|      BB BBBB BBBBBBBBBBBB BBBBB        |
+|  BBBBBB                                |
 |                                        |
 === legend ===
 A #eb7513

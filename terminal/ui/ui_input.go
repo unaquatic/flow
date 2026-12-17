@@ -179,29 +179,26 @@ func (ui *UI) HandleBannerKey(k *input.KeyEvent) {
 }
 
 // HandleQuestionKey handles the keys of a question the banner shows. While
-// the input takes a typed answer, esc goes back to the options, tab and
-// shift+tab move between questions, and the input takes the other keys.
-// Otherwise ↑/↓ move through the options, space checks or unchecks one of a
-// question that takes several, ←/→ and tab move between questions, and esc
-// dismisses them; the hidden input takes no keys. Enter is HandleEnter's.
+// the input holds the focus, esc gives it back to the rows without the
+// edit, and the input takes the other keys, the arrows among them; enter,
+// which HandleEnter handles, gives it back with the answer typed.
+// Otherwise ↑/↓ move through the rows, a digit chooses the row it numbers,
+// space checks or unchecks an option of a question that takes several, ←/→
+// and tab move between pages, and esc dismisses the questions; the hidden
+// input takes no keys.
 func (ui *UI) HandleQuestionKey(k *input.KeyEvent) {
+	if ui.service.QuestionTyping() {
+		if k.Name != input.KeyEscape {
+			return
+		}
+		ui.Apply(ui.service.QuestionBack())
+		k.PreventDefault()
+		return
+	}
 	plain := k.Mods == 0
-	tab := k.Name == input.KeyTab && (plain || k.Mods == input.ModShift)
 	step := 1
 	if k.Mods.Has(input.ModShift) {
 		step = -1
-	}
-	if ui.service.QuestionTyping() {
-		switch {
-		case k.Name == input.KeyEscape:
-			ui.Apply(ui.service.QuestionBack(ui.input.Text()))
-		case tab:
-			ui.Apply(ui.service.MoveQuestion(step, ui.input.Text()))
-		default:
-			return
-		}
-		k.PreventDefault()
-		return
 	}
 	switch {
 	case k.Name == input.KeyUp:
@@ -211,15 +208,17 @@ func (ui *UI) HandleQuestionKey(k *input.KeyEvent) {
 	case k.Name == input.KeyEscape:
 		ui.Apply(ui.service.DismissQuestion())
 	case plain && k.Name == input.KeyLeft:
-		ui.Apply(ui.service.MoveQuestion(-1, ""))
+		ui.Apply(ui.service.MoveQuestion(-1))
 	case plain && k.Name == input.KeyRight:
-		ui.Apply(ui.service.MoveQuestion(1, ""))
-	case tab:
-		ui.Apply(ui.service.MoveQuestion(step, ""))
+		ui.Apply(ui.service.MoveQuestion(1))
+	case k.Name == input.KeyTab && (plain || k.Mods == input.ModShift):
+		ui.Apply(ui.service.MoveQuestion(step))
 	case plain && k.Name == input.KeySpace:
 		if item := ui.bannerMenu.SelectedItem(); item != nil {
 			ui.Apply(ui.service.ToggleQuestionRow(item.Value))
 		}
+	case plain && len(k.Name) == 1 && '1' <= k.Name[0] && k.Name[0] <= '9':
+		ui.Apply(ui.service.PickQuestionNumber(int(k.Name[0] - '0')))
 	}
 	k.PreventDefault()
 }

@@ -75,11 +75,23 @@ func bannerOf(t *testing.T, events []UIEvent) EventBannerShow {
 	return EventBannerShow{}
 }
 
+// descriptions returns what each row of show reads at its right.
+func descriptions(show EventBannerShow) []string {
+	var out []string
+	for _, item := range show.Items {
+		out = append(out, item.Description)
+	}
+	return out
+}
+
 // TestQuestion_AnsweredInTheBanner checks that a question the model asks
-// opens in the banner, the input's draft set aside, one question at a time,
-// with its options, and the options of one that takes several checked as
-// space checks them, and that the answers go to the run once each question
-// has one, which takes the banner down and puts the draft back.
+// opens in the banner, the input's draft set aside, a page a question: the
+// options of one that takes one numbered, those of one that takes several
+// checked as enter or space checks them, the typed answer one of them, at
+// the right of the custom row, and Next last; that the review page then
+// lists each answer, with no text above them, and Submit last;
+// and that Submit sends the answers to the run, which takes the banner down
+// and puts the draft back.
 func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 	q := newQuestionTest(t, questionInput)
 	opened := q.ask()
@@ -87,32 +99,43 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 		t.Fatalf("banner %v, events %v; want the question open and the draft set aside", q.s.state.Banner, opened)
 	}
 	first := bannerOf(t, opened)
-	if first.Title != "Cache DB [1/2]" || first.Text != "Which database should the cache use?" ||
-		!slices.Equal(bannerNames(first), []string{"SQLite", "In memory", CustomAnswerLabel}) || first.Input {
-		t.Fatalf("first banner = %+v, want the first question and its options", first)
+	if first.Title != "Cache DB [1/2]" || first.Text != "Which database should the cache use?" || first.Input ||
+		!slices.Equal(bannerNames(first), []string{"[1] SQLite", "[2] In memory", "[3] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) ||
+		!slices.Equal(descriptions(first), []string{"Reuse the app database", "", "", ""}) {
+		t.Fatalf("first banner = %v %v, want the first question and its options, numbered, each with what it means at its right, then Next", bannerNames(first), descriptions(first))
 	}
 	if !slices.Contains(first.Hints(), HintChoose) || !slices.Contains(first.Hints(), HintQuestion) || !slices.Contains(first.Hints(), HintDismiss) {
-		t.Errorf("first banner keys = %v, want choose, question and dismiss", first.Hints())
+		t.Errorf("first banner keys = %v, want choose, page and dismiss", first.Hints())
 	}
 
 	second := bannerOf(t, q.s.HandleBannerSelect(QuestionRow(0)))
-	if second.Title != "Checks [2/2]" || !slices.Equal(bannerNames(second), []string{"[ ] vet", "[ ] test", "[ ] " + CustomAnswerLabel}) {
-		t.Fatalf("second banner = %+v, want the second question, unchecked", second)
+	if second.Title != "Checks [2/2]" || !slices.Equal(bannerNames(second), []string{"[ ] vet", "[ ] test", "[ ] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) {
+		t.Fatalf("second banner = %+v, want the second question, unchecked, then Next", second)
 	}
-	toggled := bannerOf(t, q.s.ToggleQuestionRow(QuestionRow(1)))
-	if !slices.Equal(bannerNames(toggled), []string{"[ ] vet", "[✓] test", "[ ] " + CustomAnswerLabel}) || toggled.SelectedIdx != 1 {
-		t.Errorf("after space on test: %v, selected %d; want test checked and selected", bannerNames(toggled), toggled.SelectedIdx)
+	toggled := bannerOf(t, q.s.ChooseQuestionRow(QuestionRow(1)))
+	if !slices.Equal(bannerNames(toggled)[:2], []string{"[ ] vet", "[✓] test"}) || toggled.SelectedIdx != 1 {
+		t.Errorf("after enter on test: %v, selected %d; want test checked and selected", bannerNames(toggled), toggled.SelectedIdx)
 	}
 	typing := bannerOf(t, q.s.ChooseQuestionRow(CustomRow))
-	if !typing.Input || len(typing.Items) != 0 || !q.s.QuestionTyping() {
-		t.Fatalf("custom row: %+v, want the input to take a typed answer", typing)
+	if !typing.Input || len(typing.Items) != 4 || typing.SelectedIdx != 2 || !q.s.QuestionTyping() {
+		t.Fatalf("custom row: %+v, want the input focused under the rows, the custom row selected", typing)
 	}
 	if got := q.s.InputHint(time.Now()); got != QuestionPlaceholder {
 		t.Errorf("input hint = %q, want %q", got, QuestionPlaceholder)
 	}
-	closed := q.s.SubmitQuestionText("  and lint ")
+	typed := bannerOf(t, q.s.SubmitQuestionText("  and lint "))
+	if q.s.QuestionTyping() || bannerNames(typed)[2] != "[✓] "+CustomAnswerLabel || typed.Items[2].Description != "and lint" || typed.SelectedIdx != 2 {
+		t.Fatalf("after the typed answer: %v %v, selected %d; want it checked among the options, the text at its right", bannerNames(typed), descriptions(typed), typed.SelectedIdx)
+	}
+
+	review := bannerOf(t, q.s.ChooseQuestionRow(NextRow))
+	if review.Title != ReviewTitle || review.Text != "" || !slices.Equal(bannerNames(review), []string{"[1] Cache DB", "[2] Checks", ActionMark + " " + SubmitLabel}) ||
+		!slices.Equal(descriptions(review), []string{"SQLite", `test, "and lint"`, ""}) || review.SelectedIdx != 2 {
+		t.Fatalf("review page = %+v, want each answer, then Submit selected", review)
+	}
+	closed := q.s.HandleBannerSelect(SubmitRow)
 	if q.s.state.Question != nil || q.s.state.Banner != NoBanner {
-		t.Fatalf("after the last answer: question %+v, banner %v; want it closed", q.s.state.Question, q.s.state.Banner)
+		t.Fatalf("after Submit: question %+v, banner %v; want it closed", q.s.state.Question, q.s.state.Banner)
 	}
 	if !slices.ContainsFunc(closed, func(ev UIEvent) bool { _, ok := ev.(EventInputRestore); return ok }) {
 		t.Errorf("closing events %v, want the draft put back", closed)
@@ -120,6 +143,31 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 
 	ended := q.until(app.TypeQuestionEnded).(app.EventQuestionEnded)
 	want := []agent.Answer{{Options: []string{"SQLite"}}, {Options: []string{"test"}, Text: "and lint"}}
+	if ended.Outcome != app.QuestionAnswered || !reflect.DeepEqual(ended.Answers, want) {
+		t.Errorf("ended = %+v, want answered with %+v", ended, want)
+	}
+	q.until(app.TypeAgentEnded)
+}
+
+// TestQuestion_SubmitLeavesUnanswered checks that Next on the last question
+// shows the review page with Submit selected, though a question has no
+// answer, and that Submit sends the answers as they stand, an empty one for
+// the question left unanswered.
+func TestQuestion_SubmitLeavesUnanswered(t *testing.T) {
+	q := newQuestionTest(t, questionInput)
+	q.ask()
+	q.s.ChooseQuestionRow(NextRow)
+	q.s.ToggleQuestionRow(QuestionRow(0))
+	review := bannerOf(t, q.s.ChooseQuestionRow(NextRow))
+	if review.Title != ReviewTitle || review.SelectedIdx != 2 || review.Items[0].Description != NotAnswered {
+		t.Fatalf("Next on the last question: %v %v, selected %d; want the review page, Submit selected", bannerNames(review), descriptions(review), review.SelectedIdx)
+	}
+	q.s.HandleBannerSelect(SubmitRow)
+	if q.s.state.Question != nil {
+		t.Fatal("Submit with a question unanswered left the form open")
+	}
+	ended := q.until(app.TypeQuestionEnded).(app.EventQuestionEnded)
+	want := []agent.Answer{{}, {Options: []string{"vet"}}}
 	if ended.Outcome != app.QuestionAnswered || !reflect.DeepEqual(ended.Answers, want) {
 		t.Errorf("ended = %+v, want answered with %+v", ended, want)
 	}
@@ -191,10 +239,14 @@ func TestQuestion_EndedElsewhere(t *testing.T) {
 	}
 }
 
-// TestQuestionForm_Moves checks that ←/→ move between questions and stop at
-// either end, that a question with no options takes a typed answer at once,
-// esc on which dismisses, and that answering moves on to the first question
-// left with no answer.
+// TestQuestionForm_Moves checks that ←/→ move between the pages and stop at
+// the first question and at the review page; that a question with no
+// options leaves the focus to its rows, so that the arrows work there too,
+// until enter on its custom row gives it to the input; that enter in the
+// input gives it back with the answer typed, and esc without the edit; that
+// an option picked moves on to the next question with no answer, or to the
+// review page, which opens with Submit selected, its questions numbered;
+// and that Next shows the next page.
 func TestQuestionForm_Moves(t *testing.T) {
 	s, _ := newTestService(t)
 	s.NewSession()
@@ -204,39 +256,88 @@ func TestQuestionForm_Moves(t *testing.T) {
 		{Question: "Where?", Header: "Where", Options: []agent.QuestionOption{{Label: "Here"}}},
 	}}
 	s.OpenQuestion(s.SessionID(), req)
-	if out := s.MoveQuestion(-1, ""); out != nil {
+	if out := s.MoveQuestion(-1); out != nil {
 		t.Errorf("← on the first question: %v, want nothing", out)
 	}
-	name := bannerOf(t, s.MoveQuestion(1, ""))
-	if name.Title != "Name [2/3]" || !name.Input || !s.QuestionTyping() {
-		t.Fatalf("second question: %+v, want it to take a typed answer", name)
+	name := bannerOf(t, s.MoveQuestion(1))
+	if name.Title != "Name [2/3]" || name.Input || s.QuestionTyping() ||
+		!slices.Equal(bannerNames(name), []string{"[1] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) {
+		t.Fatalf("question with no options: %+v, want its rows holding the focus", name)
 	}
-	if !slices.Contains(name.Hints(), HintNext) || !slices.Contains(name.Hints(), HintDismiss) {
-		t.Errorf("free text keys = %v, want tab and dismiss", name.Hints())
+	focused := bannerOf(t, s.ChooseQuestionRow(CustomRow))
+	if !focused.Input || !s.QuestionTyping() || len(focused.Items) != 2 ||
+		!slices.Equal(focused.Hints(), []KeyHint{HintCancel, HintDone}) {
+		t.Fatalf("enter on the custom row: %+v, want the input focused under the rows, with its keys", focused)
 	}
-	if out := s.SubmitQuestionText(" "); out != nil || s.state.Question.Answers[1].Choices() != 0 {
-		t.Errorf("a blank answer: %v, want nothing answered", out)
+	if blank := bannerOf(t, s.SubmitQuestionText(" ")); blank.Input || s.state.Question.Answers[1].Choices() != 0 {
+		t.Errorf("enter on a blank answer: %+v, want the focus back and nothing answered", blank)
 	}
-	where := bannerOf(t, s.SubmitQuestionText("calc"))
-	if where.Title != "Where [3/3]" {
-		t.Fatalf("after the second answer: %+v, want the third question", where)
+	s.ChooseQuestionRow(CustomRow)
+	typed := bannerOf(t, s.SubmitQuestionText("calc"))
+	if typed.Input || typed.Title != "Name [2/3]" || typed.SelectedIdx != 0 || typed.Items[0].Description != "calc" ||
+		s.state.Question.Answers[1].Text != "calc" {
+		t.Fatalf("enter on calc: %+v, want the focus back on the custom row, calc its answer", typed)
 	}
-	which := bannerOf(t, s.ChooseQuestionRow(QuestionRow(0)))
-	if which.Title != "Which [1/3]" {
+	s.ChooseQuestionRow(CustomRow)
+	s.QuestionBack()
+	if f := s.state.Question; f.Typing || f.Texts[1] != "calc" || f.Answers[1].Text != "calc" {
+		t.Errorf("esc in the input: typing %v, text %q, answer %+v; want the focus back and calc kept", f.Typing, f.Texts[1], f.Answers[1])
+	}
+	if where := bannerOf(t, s.ChooseQuestionRow(NextRow)); where.Title != "Where [3/3]" {
+		t.Fatalf("Next on the second question: %+v, want the third", where)
+	}
+	if which := bannerOf(t, s.ChooseQuestionRow(QuestionRow(0))); which.Title != "Which [1/3]" {
 		t.Fatalf("after the third answer: %+v, want the first, left unanswered", which)
 	}
-	back := bannerOf(t, s.MoveQuestion(1, ""))
-	if back.Query != "calc" {
-		t.Errorf("back on the second question, the input holds %q, want its answer", back.Query)
+	s.MoveQuestion(1)
+	s.MoveQuestion(1)
+	review := bannerOf(t, s.MoveQuestion(1))
+	if review.Title != ReviewTitle || !slices.Equal(descriptions(review), []string{NotAnswered, `"calc"`, "Here", ""}) || review.SelectedIdx != 3 {
+		t.Fatalf("review page = %v %v, selected %d; want the first question unanswered, and Submit selected", bannerNames(review), descriptions(review), review.SelectedIdx)
 	}
-	// The input holds the answer the banner put back in it.
-	if again := bannerOf(t, s.MoveQuestion(1, "calc")); again.Title != "Where [3/3]" || s.state.Question.Texts[1] != "calc" {
-		t.Errorf("tab on the second question: %+v, typed %q; want the third, and the answer kept", again, s.state.Question.Texts[1])
+	if out := s.MoveQuestion(1); out != nil {
+		t.Errorf("→ on the review page: %v, want nothing", out)
 	}
-	s.MoveQuestion(-1, "")
-	s.QuestionBack("")
-	if s.state.Question != nil {
-		t.Error("esc on a question with no options left the form open")
+	if which := bannerOf(t, s.PickQuestionNumber(1)); which.Title != "Which [1/3]" {
+		t.Fatalf("1 on the review page: %+v, want the first question", which)
+	}
+	if done := bannerOf(t, s.PickQuestionNumber(2)); done.Title != ReviewTitle || done.SelectedIdx != 3 || done.Items[0].Description != "B" {
+		t.Errorf("2 on the first question: %+v, want B picked and the review page, Submit selected", done)
+	}
+	if again := bannerOf(t, s.PickQuestionNumber(2)); again.Title != "Name [2/3]" || again.SelectedIdx != 0 {
+		t.Errorf("2 on the review page: %+v, want the second question, its custom row selected", again)
+	}
+	// A blank text takes back the answer it typed.
+	s.ChooseQuestionRow(CustomRow)
+	s.SubmitQuestionText("")
+	if a := s.state.Question.Answers[1]; a.Choices() != 0 {
+		t.Errorf("enter on a blank answer that was typed: %+v, want no answer", a)
+	}
+}
+
+// TestQuestionForm_Numbers checks that a digit picks the option it numbers
+// on the page of a question that takes one, and CustomRow after the last,
+// and nothing past it, nor on the page of a question that takes several,
+// whose rows are check boxes.
+func TestQuestionForm_Numbers(t *testing.T) {
+	s, _ := newTestService(t)
+	s.NewSession()
+	s.OpenQuestion(s.SessionID(), app.QuestionRequest{ID: "que_1", Questions: []agent.Question{
+		{Question: "Which?", Options: []agent.QuestionOption{{Label: "A"}, {Label: "B"}}},
+		{Question: "Checks?", Options: []agent.QuestionOption{{Label: "vet"}}, Multiple: true},
+	}})
+	if out := s.PickQuestionNumber(4); out != nil {
+		t.Errorf("4 past the custom row: %v, want nothing", out)
+	}
+	if s.PickQuestionNumber(3); !s.QuestionTyping() {
+		t.Error("3, the custom row, left the focus to the rows")
+	}
+	s.QuestionBack()
+	if checks := bannerOf(t, s.PickQuestionNumber(1)); checks.Title != "Question [2/2]" {
+		t.Fatalf("1 on the first question: %+v, want A picked and the second question", checks)
+	}
+	if out := s.PickQuestionNumber(1); out != nil {
+		t.Errorf("1 on a question that takes several: %v, want nothing", out)
 	}
 }
 

@@ -1,6 +1,6 @@
 === text ===
-|■ Checks [2/2] [↑/↓ move] [space toggle] [enter confirm]                |
-|               [←/→ question] [esc dismiss]                             |
+|■ Checks [2/2] [↑/↓ move] [space toggle] [enter choose] [←/→ page]      |
+|               [esc dismiss]                                            |
 |                                                                        |
 |  Which checks should run before commit?                                |
 |                                                                        |
@@ -8,12 +8,13 @@
 |  [ ] go test                                                           |
 |  [✓] staticcheck           Extra lints                                 |
 |  [ ] Type your own answer                                              |
+|  [*] Next                                                              |
 |                                                                        |
 |                                                                        |
 |                                                                        |
 === fg ===
-|A AAAAAA AAAAA BBBB BBBBB BBBBBB BBBBBBB BBBBBB BBBBBBBB                |
-|               BBBB BBBBBBBBB BBBB BBBBBBBB                             |
+|A AAAAAA AAAAA BBBB BBBBB BBBBBB BBBBBBB BBBBBB BBBBBBB BBBB BBBBB      |
+|               BBBB BBBBBBBB                                            |
 |                                                                        |
 |  AAAAA AAAAAA AAAAAA AAA AAAAAA AAAAAAA                                |
 |                                                                        |
@@ -21,6 +22,7 @@
 |  A A AA AAAA                                                           |
 |  CCC CCCCCCCCCCC           CCCCC CCCCC                                 |
 |  A A AAAA AAAA AAA AAAAAA                                              |
+|  AAA AAAA                                                              |
 |                                                                        |
 |                                                                        |
 |                                                                        |
@@ -33,6 +35,7 @@
 |                                                                        |
 |                                                                        |
 |░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |

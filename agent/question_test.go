@@ -10,8 +10,9 @@ import (
 	"github.com/unaquatic/flow/agent/message"
 )
 
-// TestQuestionCheck checks which answers a question takes: something picked,
-// options it lists, each once, and one thing alone unless it takes several.
+// TestQuestionCheck checks which answers a question takes: options it lists,
+// each once, and one thing at most unless it takes several, or nothing, as
+// a question left unanswered.
 func TestQuestionCheck(t *testing.T) {
 	one := agent.Question{Question: "Which?", Options: []agent.QuestionOption{{Label: "A"}, {Label: "B"}}}
 	many := one
@@ -23,8 +24,8 @@ func TestQuestionCheck(t *testing.T) {
 	}{
 		"one option":             {one, agent.Answer{Options: []string{"A"}}, true},
 		"typed text":             {one, agent.Answer{Text: "neither"}, true},
-		"nothing":                {one, agent.Answer{}, false},
-		"blank text":             {one, agent.Answer{Text: "  "}, false},
+		"left unanswered":        {one, agent.Answer{}, true},
+		"blank text":             {one, agent.Answer{Text: "  "}, true},
 		"two options to one":     {one, agent.Answer{Options: []string{"A", "B"}}, false},
 		"option and text to one": {one, agent.Answer{Options: []string{"A"}, Text: "and"}, false},
 		"unknown option":         {one, agent.Answer{Options: []string{"C"}}, false},
@@ -41,6 +42,24 @@ func TestQuestionCheck(t *testing.T) {
 	}
 }
 
+// TestAnswerString checks that an answer reads on one line: the labels
+// picked, then the text typed, quoted, its spaces joined.
+func TestAnswerString(t *testing.T) {
+	for _, tt := range []struct {
+		a    agent.Answer
+		want string
+	}{
+		{agent.Answer{Options: []string{"SQLite"}}, "SQLite"},
+		{agent.Answer{Options: []string{"go vet", "staticcheck"}, Text: " also\n gofmt "}, `go vet, staticcheck, "also gofmt"`},
+		{agent.Answer{Text: "Redis"}, `"Redis"`},
+		{agent.Answer{}, ""},
+	} {
+		if got := tt.a.String(); got != tt.want {
+			t.Errorf("%+v.String() = %q, want %q", tt.a, got, tt.want)
+		}
+	}
+}
+
 // TestCheckAnswers checks that answers must answer each question, in order.
 func TestCheckAnswers(t *testing.T) {
 	qs := []agent.Question{
@@ -49,6 +68,12 @@ func TestCheckAnswers(t *testing.T) {
 	}
 	if err := agent.CheckAnswers(qs, []agent.Answer{{Options: []string{"A"}}, {Text: "calc"}}); err != nil {
 		t.Errorf("CheckAnswers = %v, want nil", err)
+	}
+	if err := agent.CheckAnswers(qs, []agent.Answer{{}, {Text: "calc"}}); err != nil {
+		t.Errorf("CheckAnswers with the first left unanswered = %v, want nil", err)
+	}
+	if !(agent.Answer{Text: " "}).Unanswered() || (agent.Answer{Text: "calc"}).Unanswered() {
+		t.Error("Unanswered tells a blank answer from a typed one wrongly")
 	}
 	if err := agent.CheckAnswers(qs, []agent.Answer{{Options: []string{"A"}}}); err == nil {
 		t.Error("CheckAnswers with an answer missing = nil, want an error")
