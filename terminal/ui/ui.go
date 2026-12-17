@@ -68,6 +68,7 @@ type UI struct {
 	bannerMenu       *widget.Select
 	bannerSearch     bool         // the input searches the open banner's menu
 	bannerHints      []KeyHint    // the open banner's keys
+	stashedInput     string       // the draft a question set aside, as EventInputStash sets it
 	treePanel        *widget.Box  // session tree rows with their header and status, at the top of the input box
 	treeHeader       *PanelHeader // the session tree's title, with the selected row's place after it while its rows do not all fit
 	treeRows         *widget.Text

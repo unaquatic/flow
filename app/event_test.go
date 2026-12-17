@@ -46,6 +46,14 @@ func testEvents() []eventCase {
 	failed := NewError(CodeUnknown, "boom")
 	change := PartChange{EventBase: base, MessageID: "msg_1", Part: parts[1]}
 	listing := NewModelListing("provider-a", []agent.Listing{{Model: "model-x"}, {Model: "model-y"}})
+	asked := QuestionRequest{
+		ID: "que_1", MessageID: "msg_1", CallID: "c2", AskedAt: base.Timestamp,
+		Questions: []agent.Question{
+			{Question: "Which database should the cache use?", Header: "Cache DB", Options: []agent.QuestionOption{{Label: "SQLite", Description: "Reuse the app database"}, {Label: "In memory"}}},
+			{Question: "Which checks should run?", Header: "Checks", Options: []agent.QuestionOption{{Label: "vet"}, {Label: "test"}}, Multiple: true},
+		},
+	}
+	answers := []agent.Answer{{Options: []string{"SQLite"}}, {Options: []string{"vet", "test"}, Text: "and lint"}}
 	return []eventCase{
 		{EventMessageStarted{EventBase: base, Message: Message{ID: "msg_1", Role: message.RoleAgent, Provider: "test", Model: "lab-a/model"}}, TypeMessageStarted},
 		{EventPartStarted{change}, TypePartStarted},
@@ -63,6 +71,10 @@ func testEvents() []eventCase {
 		{EventSessionUpdated{EventBase: base, Title: "fix the tests", CreatedAt: root.CreatedAt, UpdatedAt: full.CreatedAt}, TypeSessionUpdated},
 		{EventSessionUpdated{EventBase: base, CreatedAt: root.CreatedAt, UpdatedAt: root.CreatedAt}, TypeSessionUpdated},
 		{EventSessionDeleted{EventBase: base}, TypeSessionDeleted},
+		{EventQuestionStarted{EventBase: base, Request: asked}, TypeQuestionStarted},
+		{EventQuestionEnded{EventBase: base, RequestID: "que_1", Outcome: QuestionAnswered, Answers: answers}, TypeQuestionEnded},
+		{EventQuestionEnded{EventBase: base, RequestID: "que_1", Outcome: QuestionDismissed}, TypeQuestionEnded},
+		{EventQuestionEnded{EventBase: base, RequestID: "que_1", Outcome: QuestionStopped}, TypeQuestionEnded},
 		{EventLoginStarted{EventBase: base, Provider: "provider-a", Account: "acc_1", Method: "browser"}, TypeLoginStarted},
 		{EventLoginPrompt{EventBase: base, Provider: "provider-a", Account: "acc_1", URL: "https://login.example/x", Code: "ABCD"}, TypeLoginPrompt},
 		{EventLoginPrompt{EventBase: base, Provider: "provider-a", Account: "acc_1", URL: "https://login.example/x"}, TypeLoginPrompt},

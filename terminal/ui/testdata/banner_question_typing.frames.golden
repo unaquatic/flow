@@ -1,0 +1,38 @@
+=== text ===
+|■ Cache DB [1/2] [enter done] [esc cancel]                              |
+|                                                                        |
+|  Which database should the cache use?                                  |
+|                                                                        |
+|  [1] SQLite (Recommended)      Reuse the app database                  |
+|  [2] In memory                 Fast, but lost on restart               |
+|  [3] Type your own answer                                              |
+|                                                                        |
+|■ Redis, it is deployed already                                         |
+|                                                                        |
+=== fg ===
+|A AAAAA AA AAAAA BBBBBB BBBBB BBBB BBBBBBB                              |
+|                                                                        |
+|  AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA                                  |
+|                                                                        |
+|  AAA AAAAAA AAAAAAAAAAAAA      BBBBB BBB BBB BBBBBBBB                  |
+|  AAA AA AAAAAA                 BBBBB BBB BBBB BB BBBBBBB               |
+|  CCC CCCC CCCC CCC CCCCCC                                              |
+|                                                                        |
+|A AAAAAA AA AA AAAAAAAA AAAAAAA                                         |
+|                                                                        |
+=== bg ===
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
+|                                                                        |
+|                                                                        |
+=== legend ===
+A #e6e6e6
+B #8a8a8a
+C #232323 BoxBg
+░ #ff5f00

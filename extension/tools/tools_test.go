@@ -10,7 +10,7 @@ import (
 )
 
 // TestLoad checks that the extension loads, as a tool hook, with the tools
-// flow offers the model: read, write, edit, bash, and todo.
+// flow offers the model: read, write, edit, bash, todo, and question.
 func TestLoad(t *testing.T) {
 	e, err := Load(t.Context(), extension.Host{})
 	if err != nil {
@@ -24,7 +24,7 @@ func TestLoad(t *testing.T) {
 	for _, tl := range h.Tools() {
 		names = append(names, tl.Name)
 	}
-	if want := []string{"read", "write", "edit", "bash", "todo"}; !slices.Equal(names, want) {
+	if want := []string{"read", "write", "edit", "bash", "todo", "question"}; !slices.Equal(names, want) {
 		t.Errorf("tools = %v, want %v", names, want)
 	}
 }
@@ -51,8 +51,8 @@ func TestSelection(t *testing.T) {
 	}{
 		{"zero", Selection{}, DefaultTools},
 		{"only", Selection{Only: []string{"grep", "read"}}, []string{"read", "grep"}},
-		{"exclude", Selection{Exclude: []string{"bash", "write"}}, []string{"read", "edit", "todo"}},
-		{"pattern", Selection{Only: []string{"*"}, Exclude: []string{"[bw]*"}}, []string{"read", "edit", "todo", "grep", "glob", "ls"}},
+		{"exclude", Selection{Exclude: []string{"bash", "write"}}, []string{"read", "edit", "todo", "question"}},
+		{"pattern", Selection{Only: []string{"*"}, Exclude: []string{"[bw]*"}}, []string{"read", "edit", "todo", "question", "grep", "glob", "ls"}},
 		{"none", Selection{Only: []string{}}, nil},
 	} {
 		ts, err := tt.sel.Tools()

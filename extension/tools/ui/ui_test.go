@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/unaquatic/flow/agent"
 	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/flow/extension/tools/internal/builtin"
 	"github.com/unaquatic/flow/terminal/ui"
@@ -25,7 +27,7 @@ func newBox(call message.ToolPart) *ui.ToolBox {
 // calls of the built-in tools it formats, and leaves any other tool's to the
 // box, and that it labels ls as List.
 func TestFormatTool_OnlyBuiltinTools(t *testing.T) {
-	for _, name := range []string{"bash", "read", "write", "edit", "grep", "ls", "todo"} {
+	for _, name := range []string{"bash", "read", "write", "edit", "grep", "ls", "todo", "question"} {
 		if _, ok := New().FormatTool(message.ToolPart{Name: name}); !ok {
 			t.Errorf("FormatTool(%s) does not describe the call", name)
 		}
@@ -382,6 +384,104 @@ func TestToolBox_TodoShowsList(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestToolBox_QuestionShowsAnswers checks that a question call's header is
+// its label alone, whatever its questions' headers; that while it waits, it
+// shows its questions numbered, in the box's text color, each with a muted
+// ui.NotAnswered under it, lined up with its text, and its status; and that
+// once it ends, it shows them in place of its output, each question whole,
+// numbered, in the text color, with, muted, as the review banner shows it,
+// the answer the user gave at its right, as the question tool returns it,
+// or ui.NotAnswered, once dismissed and for a question left unanswered, the
+// answers in a column.
+func TestToolBox_QuestionShowsAnswers(t *testing.T) {
+	input := `{"questions":[` +
+		`{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite"},{"label":"In memory"}]},` +
+		`{"question":"Which checks should run?","header":"Checks","options":[{"label":"vet"},{"label":"test"}],"multiple":true}]}`
+	var args map[string]any
+	if err := json.Unmarshal([]byte(input), &args); err != nil {
+		t.Fatal(err)
+	}
+	answers := []agent.Answer{{Options: []string{"SQLite"}}, {Options: []string{"vet"}, Text: "and\nlint"}}
+	ctx := agent.WithAsker(t.Context(), answerWith(answers), agent.ToolCallRef{CallID: "call_1"})
+	out, err := builtin.Question().Execute(ctx, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The answers as stored, decoded from JSON.
+	var stored map[string]any
+	data, _ := json.Marshal(out.Metadata)
+	json.Unmarshal(data, &stored)
+	dismissed := agent.FailedToolRun("", builtin.DismissedNote).Text
+
+	// Each question is numbered, with an answer line under it, which a
+	// question with no answer fills with ui.NotAnswered.
+	// Once it ends, each question shows whole, its answer at its right, in a
+	// column after the longest question.
+	q1, q2 := "[1] Which database should the cache use?  ", "[2] Which checks should run?"+strings.Repeat(" ", 14)
+	waiting := "[1] Which database should the cache use?\n" + QuestionAnswerIndent + ui.NotAnswered + "\n[2] Which checks should run?\n" + QuestionAnswerIndent + ui.NotAnswered
+	tests := map[string]struct {
+		state                         message.ToolState
+		wantHeader, wantLines, status string
+		wantMuted                     []bool
+	}{
+		"waiting":   {message.ToolStateRunning{Input: json.RawMessage(input)}, "Question", waiting, QuestionWaiting, []bool{false, true, false, true}},
+		"answered":  {message.ToolStateCompleted{Input: json.RawMessage(input), Output: out.Text, Metadata: stored}, "Question", q1 + "SQLite\n" + q2 + "vet, and lint", "", []bool{false, true, false, true}},
+		"dismissed": {message.ToolStateError{Input: json.RawMessage(input), Error: dismissed}, "Question", q1 + ui.NotAnswered + "\n" + q2 + ui.NotAnswered, "[dismissed]", []bool{false, true, false, true}},
+		"one left unanswered": {message.ToolStateCompleted{Input: json.RawMessage(input), Output: "answered", Metadata: map[string]any{"answers": []agent.Answer{{Options: []string{"SQLite"}}, {}}}},
+			"Question", q1 + "SQLite\n" + q2 + ui.NotAnswered, "", []bool{false, true, false, true}},
+	}
+	muted := ui.DefaultTheme().TextMuted
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			box := newBox(message.ToolPart{Name: "question", State: tt.state})
+			box.SetExpanded(true)
+			if got := box.Header.PlainText(); got != tt.wantHeader {
+				t.Errorf("header = %q; want %q", got, tt.wantHeader)
+			}
+			if got := box.Status.PlainText(); got != tt.status {
+				t.Errorf("status = %q; want %q", got, tt.status)
+			}
+			if !box.KeepExpanded {
+				t.Error("KeepExpanded = false; want the question call kept expanded whatever Ctrl+O says")
+			}
+			if box.Params.Visible() || box.Output.Visible() || box.Body.Visible() {
+				t.Errorf("params %v, output %q, body %q; want the lines alone", box.Params.Visible(), box.Output.Content(), box.Body.Content())
+			}
+			if got := box.Lines.PlainText(); got != tt.wantLines {
+				t.Errorf("lines = %q; want %q", got, tt.wantLines)
+			}
+			var gotMuted []bool
+			for _, c := range box.Lines.Content().Chunks {
+				if c.Text != "\n" {
+					gotMuted = append(gotMuted, c.Fg == muted)
+				}
+			}
+			if !slices.Equal(gotMuted, tt.wantMuted) {
+				t.Errorf("lines muted %v; want %v", gotMuted, tt.wantMuted)
+			}
+		})
+	}
+
+	// A call that failed otherwise tells why, and input that holds no
+	// questions shows as any call's.
+	failed := newBox(message.ToolPart{Name: "question", State: message.ToolStateError{Input: json.RawMessage(input), Error: "no one can answer\n\n[tool execution failed]"}})
+	failed.SetExpanded(true)
+	if !failed.Output.Visible() || !strings.Contains(failed.Output.Content(), "no one can answer") {
+		t.Errorf("failed call output = %q; want why it failed", failed.Output.Content())
+	}
+	partial := newBox(message.ToolPart{Name: "question", State: message.ToolStatePending{Input: json.RawMessage(`{"questions":[{"quest`)}})
+	if partial.Lines.Visible() || partial.KeepExpanded {
+		t.Errorf("partial input shows lines %q, kept expanded %v; want it shown as any call's", partial.Lines.PlainText(), partial.KeepExpanded)
+	}
+}
+
+// answerWith is an agent.Asker that answers with answers.
+type answerWith []agent.Answer
+
+func (a answerWith) Ask(context.Context, agent.ToolCallRef, []agent.Question) ([]agent.Answer, error) {
+	return a, nil
 }
 
 // TestGrepMatches checks the match count of a completed grep call against

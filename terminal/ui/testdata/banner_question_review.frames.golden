@@ -1,0 +1,29 @@
+=== text ===
+|■ Review [enter submit] [←/→ page] [esc dismiss]                        |
+|                                                                        |
+|  [1] Which database should the cache use?    SQLite (Recommended)      |
+|  [2] Which checks should run before commit?  go vet, staticcheck       |
+|                                                                        |
+|  [-] Submit                                                            |
+|                                                                        |
+=== fg ===
+|A AAAAAA BBBBBB BBBBBBB BBBB BBBBB BBBB BBBBBBBB                        |
+|                                                                        |
+|  AAA AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA    BBBBBB BBBBBBBBBBBBB      |
+|  AAA AAAAA AAAAAA AAAAAA AAA AAAAAA AAAAAAA  BB BBBB BBBBBBBBBBB       |
+|                                                                        |
+|  CCC CCCCCC                                                            |
+|                                                                        |
+=== bg ===
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
+=== legend ===
+A #e6e6e6
+B #8a8a8a
+C #232323 BoxBg
+░ #ff5f00

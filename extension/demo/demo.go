@@ -257,24 +257,25 @@ func (t Tool) Missing() bool {
 	return strings.HasPrefix(t.Error, agent.ErrToolNotFound.Error()+": ")
 }
 
-// Run returns what the call's tool returns when it ends: Output, or, when
-// Error is set, Error as the text of a failed run, which holds the marker
-// of the failure, as agent.FailedToolRun and agent.ToolFailure end it.
+// Run returns what the call's tool returns when it ends: Output, with its
+// Metadata, or, when Error is set, Error as the text of a failed run, which
+// holds the marker of the failure, as agent.FailedToolRun and
+// agent.ToolFailure end it.
 func (t Tool) Run() agent.ToolOutput {
 	if t.Error != "" {
 		return agent.ToolOutput{Text: t.Error, IsError: true}
 	}
-	return agent.ToolOutput{Text: t.Output}
+	return agent.ToolOutput{Text: t.Output, Metadata: t.Metadata}
 }
 
 // State returns the last state of the call once it ran from started to
-// ended: failed with Error when Error is set, and completed with Output
-// otherwise.
+// ended: failed with Error when Error is set, and completed with Output and
+// Metadata otherwise.
 func (t Tool) State(started, ended time.Time) message.ToolState {
 	if t.Error != "" {
 		return message.ToolStateError{Input: t.Input, Error: t.Error, StartedAt: started, EndedAt: ended}
 	}
-	return message.ToolStateCompleted{Input: t.Input, Output: t.Output, StartedAt: started, EndedAt: ended}
+	return message.ToolStateCompleted{Input: t.Input, Output: t.Output, Metadata: t.Metadata, StartedAt: started, EndedAt: ended}
 }
 
 // chunks yields small chunks without splitting UTF-8 characters.

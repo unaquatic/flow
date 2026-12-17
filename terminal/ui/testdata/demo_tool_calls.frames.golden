@@ -24,6 +24,7 @@
 |  Write calculator/divide_cases_test.go                     |
 |  Run the division cases                                    |
 |  Check test coverage                                       |
+|  Question                                                  |
 |                                                            |
 === fg ===
 |  AAAA AAAAAA                                               |
@@ -51,6 +52,7 @@
 |  AAAAA AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA                     |
 |  AAA AAA AAAAAAAA AAAAA                                    |
 |  AAAAA AAAA AAAAAAAA                                       |
+|  AAAAAAAA                                                  |
 |                                                            |
 === legend ===
 A #8a8a8a

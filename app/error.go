@@ -48,6 +48,12 @@ const (
 	CodeNoBranches ErrorCode = "no_branches"
 	// CodeRefused reports an operation an extension refused.
 	CodeRefused ErrorCode = "refused"
+	// CodeQuestionNotFound reports a question request the session does not
+	// wait on, as ErrNoQuestion does.
+	CodeQuestionNotFound ErrorCode = "question_not_found"
+	// CodeInvalidAnswer reports answers that do not fit their questions,
+	// as ErrInvalidAnswer does.
+	CodeInvalidAnswer ErrorCode = "invalid_answer"
 
 	// CodeInvalidModel reports a model that is not written as
 	// "provider/model", as ErrModelFormat does.
@@ -162,6 +168,8 @@ var errorCodes = []struct {
 	{ErrAlreadyThere, CodeAlreadyThere},
 	{ErrNoBranches, CodeNoBranches},
 	{extension.ErrRefused, CodeRefused},
+	{ErrNoQuestion, CodeQuestionNotFound},
+	{ErrInvalidAnswer, CodeInvalidAnswer},
 	{ErrModelFormat, CodeInvalidModel},
 	{ErrNoModelSet, CodeNoModelSet},
 	{ErrNoModel, CodeModelNotFound},

@@ -101,6 +101,10 @@ func (ui *UI) ProcessEvent(evt UIEvent) {
 		ui.OnInputStyleSet(e)
 	case EventInputHintChanged:
 		ui.OnInputHintChanged(e)
+	case EventInputStash:
+		ui.OnInputStash(e)
+	case EventInputRestore:
+		ui.OnInputRestore(e)
 	case EventClipboardCopy:
 		ui.OnClipboardCopy(e)
 	}
@@ -210,6 +214,17 @@ func (ui *UI) OnInputClear(EventInputClear) { ui.ClearInput() }
 
 // OnInputSet replaces the input box's text and parks the cursor at its end.
 func (ui *UI) OnInputSet(e EventInputSet) { ui.SetInputText(e.Text) }
+
+// OnInputStash sets the input box's text aside, for OnInputRestore.
+func (ui *UI) OnInputStash(EventInputStash) { ui.stashedInput = ui.input.Text() }
+
+// OnInputRestore puts the text that OnInputStash set aside back in the input
+// box, and parks the cursor at its end.
+func (ui *UI) OnInputRestore(EventInputRestore) {
+	text := ui.stashedInput
+	ui.stashedInput = ""
+	ui.SetInputText(text)
+}
 
 // OnStatusChanged replaces the hint in the status line.
 func (ui *UI) OnStatusChanged(e EventStatusChanged) { ui.SetStatus(e.Content) }

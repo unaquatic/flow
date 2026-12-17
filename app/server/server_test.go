@@ -45,9 +45,10 @@ func newTestServerApp(t *testing.T) (*httptest.Server, *app.App) {
 
 // newTestServerWith returns a server and its app as newTestServerApp does,
 // with the configuration setup changes, if not nil, written to the config
-// file before the app starts. The app reads the catalog of catalogDoc,
-// unless setup caches one of its own or takes the cache's place.
-func newTestServerWith(t *testing.T, setup func(*config.Config)) (*httptest.Server, *app.App) {
+// file before the app starts, and the extensions that extra loads after
+// those flow serve loads. The app reads the catalog of catalogDoc, unless
+// setup caches one of its own or takes the cache's place.
+func newTestServerWith(t *testing.T, setup func(*config.Config), extra ...extension.Load) (*httptest.Server, *app.App) {
 	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv(keyEnvA, "")
@@ -76,7 +77,7 @@ func newTestServerWith(t *testing.T, setup func(*config.Config)) (*httptest.Serv
 		t.Fatal(err)
 	}
 	conf := config.NewService(cfg.HomeDir)
-	a, err := app.New(t.Context(), conf, app.Options{Extensions: []extension.Load{protocol.Load, snapshot.Load}})
+	a, err := app.New(t.Context(), conf, app.Options{Extensions: append([]extension.Load{protocol.Load, snapshot.Load}, extra...)})
 	if err != nil {
 		t.Fatal(err)
 	}

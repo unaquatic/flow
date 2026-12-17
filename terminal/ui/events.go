@@ -126,6 +126,10 @@ type EventBannerShow struct {
 	Keys []KeyHint
 	// Text is the optional banner body, shown above the items.
 	Text string
+	// Prominent shows Text in the color of the items' names, rather than
+	// muted, with a blank row under it, as the question a question banner
+	// asks.
+	Prominent bool
 	// Items contains selectable banner entries. Their descriptions line up
 	// in a column after the names.
 	Items []widget.SelectItem
@@ -397,6 +401,14 @@ type EventCacheModeSet struct {
 // opened.
 type EventInputHintChanged struct{}
 
+// EventInputStash sets the input's text aside, for EventInputRestore to put
+// back, as a question that the banner shows takes the input.
+type EventInputStash struct{}
+
+// EventInputRestore puts the text that EventInputStash set aside back in the
+// input, replacing what it holds, as a change that the input reports.
+type EventInputRestore struct{}
+
 // EventClipboardCopy puts Text on the clipboard, through the terminal, and
 // reports how that went with Service.CompleteCopy.
 type EventClipboardCopy struct {
@@ -453,4 +465,6 @@ func (EventDiffLayoutSet) uiEvent()        {}
 func (EventPromptStyleSet) uiEvent()       {}
 func (EventInputStyleSet) uiEvent()        {}
 func (EventInputHintChanged) uiEvent()     {}
+func (EventInputStash) uiEvent()           {}
+func (EventInputRestore) uiEvent()         {}
 func (EventClipboardCopy) uiEvent()        {}

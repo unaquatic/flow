@@ -45,8 +45,11 @@ func Load(ctx context.Context, host extension.Host) (extension.Extension, error)
 // DefaultTools names the tools flow offers the model unless a Selection
 // names others: read, write, and edit, which work on the files of the
 // working directory, bash, which finds the installed shells as it loads,
-// and todo, which writes the model's todo list.
-var DefaultTools = []string{"read", "write", "edit", "bash", "todo"}
+// todo, which writes the model's todo list, and question, which asks the
+// user questions and waits for the answers. A run where no one can answer,
+// such as a printed one, offers question all the same, so that a session
+// keeps the same tools whichever way it runs, and its calls fail at once.
+var DefaultTools = []string{"read", "write", "edit", "bash", "todo", "question"}
 
 // Selection chooses the built-in tools the extension offers the model, by
 // their names or by patterns of them, as path.Match reads them, such as

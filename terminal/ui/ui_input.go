@@ -49,6 +49,8 @@ func (ui *UI) HandleKey(k *input.KeyEvent) {
 	switch {
 	case ui.service.state.Banner == TreeBanner:
 		ui.HandleTreeKey(k)
+	case ui.service.state.Banner == QuestionBanner:
+		ui.HandleQuestionKey(k)
 	case ui.service.state.Banner != NoBanner:
 		ui.HandleBannerKey(k)
 	case ui.service.state.SessionMenuVisible:
@@ -74,6 +76,11 @@ func (ui *UI) HandleEnter() {
 		case TreeBanner:
 			ui.Apply(ui.service.ChooseTreeRow())
 			return
+		case QuestionBanner:
+			if ui.service.QuestionTyping() {
+				ui.Apply(ui.service.SubmitQuestionText(ui.input.Text()))
+				return
+			}
 		}
 		if item := ui.bannerMenu.SelectedItem(); item != nil {
 			ui.Apply(ui.service.HandleBannerSelect(item.Value))
@@ -167,6 +174,51 @@ func (ui *UI) HandleBannerKey(k *input.KeyEvent) {
 		if ui.bannerSearch {
 			return
 		}
+	}
+	k.PreventDefault()
+}
+
+// HandleQuestionKey handles the keys of a question the banner shows. While
+// the input holds the focus, esc gives it back to the rows without the
+// edit, and the input takes the other keys, the arrows among them; enter,
+// which HandleEnter handles, gives it back with the answer typed.
+// Otherwise ↑/↓ move through the rows, a digit chooses the row it numbers,
+// space checks or unchecks an option of a question that takes several, ←/→
+// and tab move between pages, and esc dismisses the questions; the hidden
+// input takes no keys.
+func (ui *UI) HandleQuestionKey(k *input.KeyEvent) {
+	if ui.service.QuestionTyping() {
+		if k.Name != input.KeyEscape {
+			return
+		}
+		ui.Apply(ui.service.QuestionBack())
+		k.PreventDefault()
+		return
+	}
+	plain := k.Mods == 0
+	step := 1
+	if k.Mods.Has(input.ModShift) {
+		step = -1
+	}
+	switch {
+	case k.Name == input.KeyUp:
+		ui.bannerMenu.MoveUp()
+	case k.Name == input.KeyDown:
+		ui.bannerMenu.MoveDown()
+	case k.Name == input.KeyEscape:
+		ui.Apply(ui.service.DismissQuestion())
+	case plain && k.Name == input.KeyLeft:
+		ui.Apply(ui.service.MoveQuestion(-1))
+	case plain && k.Name == input.KeyRight:
+		ui.Apply(ui.service.MoveQuestion(1))
+	case k.Name == input.KeyTab && (plain || k.Mods == input.ModShift):
+		ui.Apply(ui.service.MoveQuestion(step))
+	case plain && k.Name == input.KeySpace:
+		if item := ui.bannerMenu.SelectedItem(); item != nil {
+			ui.Apply(ui.service.ToggleQuestionRow(item.Value))
+		}
+	case plain && len(k.Name) == 1 && '1' <= k.Name[0] && k.Name[0] <= '9':
+		ui.Apply(ui.service.PickQuestionNumber(int(k.Name[0] - '0')))
 	}
 	k.PreventDefault()
 }

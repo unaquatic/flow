@@ -40,10 +40,19 @@ const QuitHint = "[ctrl+c quit]"
 // run. With an empty input and no run, it arms the quit, and a second press
 // within QuitWindow quits. While a banner or the
 // session list is open, it closes it instead, as CloseMenu does, and leaves a
-// run going. It always reports that the key was consumed.
+// run going; a question it dismisses, once its typed answer is cleared. It
+// always reports that the key was consumed.
 func (s *Service) HandleCtrlC(hasInput bool) (bool, []UIEvent) {
 	if s.state.Login != nil {
 		return true, append(s.CancelBanner(), s.ClearInput()...)
+	}
+	// A question's typed answer clears first, as a draft does, and then
+	// the question is dismissed.
+	if s.state.Banner == QuestionBanner {
+		if hasInput && s.QuestionTyping() {
+			return true, s.ClearInput()
+		}
+		return true, s.DismissQuestion()
 	}
 	if s.state.Prompt != nil {
 		return true, s.CancelPrompt()

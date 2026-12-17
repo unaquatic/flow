@@ -183,7 +183,16 @@ type ToolLine struct {
 	// Muted shows the line in the muted text color, as an item that is
 	// done or not started yet.
 	Muted bool
+	// Detail, when set, follows Text on the same line, in a color of its
+	// own, as DetailMuted says, such as the answer at the right of a
+	// question's header, which Text pads to line the details up.
+	Detail string
+	// DetailMuted shows Detail in the muted text color.
+	DetailMuted bool
 }
+
+// Full returns what the line says whole: Text, and then Detail.
+func (l ToolLine) Full() string { return l.Text + l.Detail }
 
 // NameLabel returns Label, or ToolLabel(name) when Label is "".
 func (v ToolView) NameLabel(name string) string {

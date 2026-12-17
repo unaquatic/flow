@@ -14,7 +14,9 @@
 //   - grep: the number of matches once it completes;
 //   - ls: the label "List";
 //   - todo: the list it writes, and how many of its items are done,
-//     expanded whatever Ctrl+O says.
+//     expanded whatever Ctrl+O says;
+//   - question: the questions it asks, and the answers it got, expanded
+//     whatever Ctrl+O says, as QuestionView gives them.
 //
 // Any other tool's call, such as glob's, shows as the box shows every call.
 package ui
@@ -25,10 +27,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/unaquatic/flow/agent"
 	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/flow/extension/tools/internal/builtin"
 	"github.com/unaquatic/flow/internal/shell"
 	"github.com/unaquatic/flow/terminal/ui"
+	"github.com/unaquatic/fluid/textbuf"
 )
 
 // Extension describes how the calls of flow's built-in tools show. It
@@ -81,8 +85,110 @@ func (*Extension) FormatTool(call message.ToolPart) (ui.ToolView, bool) {
 		return ui.ToolView{Label: "List", ParamInHeader: true}, true
 	case "todo":
 		return TodoView(call), true
+	case "question":
+		return QuestionView(call), true
 	}
 	return ui.ToolView{}, false
+}
+
+// QuestionWaiting is the status of a question call while it waits for the
+// user's answers.
+const QuestionWaiting = "[waiting]"
+
+// QuestionAnswerIndent starts each answer line of a question call's box, so
+// that the answer lines up with the text of the question above it, after
+// its number, such as "[1] ".
+const QuestionAnswerIndent = "    "
+
+// QuestionView returns how a question call shows: expanded whatever Ctrl+O
+// says, its header the label "Question" alone, as the indicator names the
+// call while it waits, and under it a line for each question, numbered as
+// "[1]". While the call waits, each line is the question, with an answer
+// line below it, ui.NotAnswered, muted, lined up with the question's text
+// by QuestionAnswerIndent, and its status is QuestionWaiting. Once it ends,
+// the lines are as AnswerLines gives them: each question itself, in the
+// text color, with its answer at its right, muted, as the review banner
+// shows it, as agent.Answer.String gives it, such as "go vet, gofmt", or
+// ui.NotAnswered for a question with no answer, as once it is dismissed or
+// when the user left it unanswered, the answers lined up in a column. The
+// lines stand for its output. A dismissed
+// call shows them under the status "[dismissed]", and a call that failed
+// otherwise why it failed. Input that holds no valid questions shows as the
+// box shows any call's.
+func QuestionView(call message.ToolPart) ui.ToolView {
+	view := ui.ToolView{Label: "Question", Unnoted: []string{"questions"}, BodyLang: "text"}
+	v, ok := ui.DecodeToolArgs(call.Input())["questions"]
+	if !ok {
+		return view
+	}
+	qs, err := builtin.ParseQuestions(v)
+	if err != nil {
+		return view
+	}
+	view.KeepExpanded = true
+
+	var answers []agent.Answer
+	switch state := call.State.(type) {
+	case message.ToolStateRunning:
+		view.Status = QuestionWaiting
+	case message.ToolStateCompleted:
+		answers, _ = builtin.QuestionAnswers(state.Metadata)
+		view.OutputInBody = true
+	case message.ToolStateError:
+		// The model reads why it was dismissed, which the status tells.
+		status, _ := ui.ErrorStatus(state.Error)
+		view.OutputInBody = status == "["+builtin.DismissedNote+"]"
+	}
+	// The questions stand out while they wait.
+	if Waiting(call) {
+		for i, q := range qs {
+			view.Lines = append(view.Lines,
+				ui.ToolLine{Text: fmt.Sprintf("[%d] %s", i+1, q.Question)},
+				ui.ToolLine{Text: QuestionAnswerIndent + ui.NotAnswered, Muted: true},
+			)
+		}
+		return view
+	}
+	view.Lines = AnswerLines(qs, answers)
+	return view
+}
+
+// AnswerNameGap is the space between the longest question of AnswerLines
+// and the column of answers, as between a banner's names and descriptions.
+const AnswerNameGap = 2
+
+// AnswerLines returns a line for each of qs, as the review banner lists
+// them: the question itself, numbered as "[1]", on one line, its runs of
+// spaces joined into one, in the text color, as the banner's names are, and
+// at its right, in a column after the longest question, muted, as the
+// banner's descriptions are, its answer among answers, as
+// agent.Answer.String gives it, or ui.NotAnswered when it has none.
+func AnswerLines(qs []agent.Question, answers []agent.Answer) []ui.ToolLine {
+	names := make([]string, len(qs))
+	width := 0
+	for i, q := range qs {
+		names[i] = fmt.Sprintf("[%d] %s", i+1, strings.Join(strings.Fields(q.Question), " "))
+		width = max(width, textbuf.StringWidth(names[i]))
+	}
+	lines := make([]ui.ToolLine, len(qs))
+	for i, name := range names {
+		pad := strings.Repeat(" ", width-textbuf.StringWidth(name)+AnswerNameGap)
+		lines[i] = ui.ToolLine{Text: name + pad, Detail: ui.NotAnswered, DetailMuted: true}
+		if i < len(answers) && !answers[i].Unanswered() {
+			lines[i].Detail = answers[i].String()
+		}
+	}
+	return lines
+}
+
+// Waiting reports whether call has not ended: its input streams, or it
+// waits for the answers.
+func Waiting(call message.ToolPart) bool {
+	switch call.State.(type) {
+	case message.ToolStatePending, message.ToolStateRunning:
+		return true
+	}
+	return false
 }
 
 // TodoView returns how a todo call shows: expanded whatever Ctrl+O says, the

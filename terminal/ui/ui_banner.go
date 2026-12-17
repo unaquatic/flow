@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/unaquatic/fluid/layout"
+	"github.com/unaquatic/fluid/style"
 	"github.com/unaquatic/fluid/textbuf"
 )
 
@@ -23,7 +24,11 @@ func (ui *UI) ShowBanner(e EventBannerShow) {
 	ui.bannerHints = e.Hints()
 	ui.SetHeaderKeys(ui.bannerHeader, ui.bannerHints)
 	ui.SetBannerMenu(e)
-	ui.SetBannerText(e.Text)
+	if e.Prominent {
+		ui.SetProminentBannerText(e.Text, len(e.Items) > 0)
+	} else {
+		ui.SetBannerText(e.Text)
+	}
 	ui.bannerPanel.SetGone(false)
 	ui.SyncFooter()
 	ui.bannerSearch = e.Search
@@ -42,6 +47,22 @@ func (ui *UI) ShowBanner(e EventBannerShow) {
 func (ui *UI) SetBannerText(text string) {
 	ui.bannerText.SetContent(text)
 	ui.bannerTextRow.SetGone(text == "")
+	ui.SyncBannerDivider()
+}
+
+// SetProminentBannerText replaces the body text with text in titleFg, the
+// color of the menu's names, and, when a menu follows it, a blank row under
+// it, which parts it from the menu. It hides its row when text is empty.
+func (ui *UI) SetProminentBannerText(text string, menu bool) {
+	if text == "" {
+		ui.SetBannerText("")
+		return
+	}
+	if menu {
+		text += "\n"
+	}
+	ui.bannerText.SetStyledContent(style.NewStyledText(style.TextChunk{Text: text, Fg: titleFg}))
+	ui.bannerTextRow.SetGone(false)
 	ui.SyncBannerDivider()
 }
 

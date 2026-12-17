@@ -195,7 +195,15 @@ func (s *Service) ApplyAgentEvent(ev app.Event) []UIEvent {
 		s.StartTurn(e.Timestamp)
 		out = s.SetProgress(true)
 
+	case app.EventQuestionStarted:
+		out = s.OpenQuestion(e.SessionID, e.Request)
+
+	case app.EventQuestionEnded:
+		out = s.EndQuestion(e.RequestID)
+
 	case app.EventAgentEnded:
+		// A run's questions end before it does, so none is left to answer.
+		closed := s.CloseQuestion()
 		s.state.Running = false
 		outcome := TurnDone
 		switch {
@@ -209,7 +217,7 @@ func (s *Service) ApplyAgentEvent(ev app.Event) []UIEvent {
 		// names how the turn ended, and in the indicator only when the turn
 		// added no reply to show it in.
 		ended := s.EndTurn(e.Timestamp, outcome, e.Error)
-		out = slices.Concat(ended, s.SetStatus(StatusHintStyled()), s.SetProgress(false))
+		out = slices.Concat(closed, ended, s.SetStatus(StatusHintStyled()), s.SetProgress(false))
 		if e.Error != nil && len(ended) == 0 {
 			out = append(out, s.ShowError(*e.Error)...)
 		} else {

@@ -1,0 +1,26 @@
+=== text ===
+|■ Two choices are yours.                |
+|                                        |
+|■ Question [waiting]                    |
+|                                        |
+|  [1] Which database should the cache   |
+|  use?                                  |
+|      [no answer]                       |
+|  [2] Which checks should run before    |
+|  commit?                               |
+|      [no answer]                       |
+=== fg ===
+|A BBB BBBBBBB BBB BBBBBB                |
+|                                        |
+|C CCCCCCCC CCCCCCCCC                    |
+|                                        |
+|  BBB BBBBB BBBBBBBB BBBBBB BBB BBBBB   |
+|  BBBB                                  |
+|      CCC CCCCCCC                       |
+|  BBB BBBBB BBBBBB BBBBBB BBB BBBBBB    |
+|  BBBBBBB                               |
+|      CCC CCCCCCC                       |
+=== legend ===
+A #eb7513
+B #e6e6e6
+C #8a8a8a
