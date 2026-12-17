@@ -279,9 +279,9 @@ func ParseCommand(text string) (name, args string, ok bool) {
 	return name, args, name != ""
 }
 
-// ListingTool returns the name of the tool among tools that the model reads
-// a skill's file with, as Listing tells it: read, or else bash, or "" when
-// tools hold neither.
+// ListingTool returns the name of the tool among tools that the model can
+// read a skill's file with, which Listing needs to list any: read, or else
+// bash, or "" when tools hold neither.
 func ListingTool(tools []agent.ToolDefinition) string {
 	for _, name := range []string{"read", "bash"} {
 		if slices.ContainsFunc(tools, func(t agent.ToolDefinition) bool { return t.Name == name }) {
@@ -300,13 +300,11 @@ const ListingTag = "skill_instructions"
 const AvailableTag = "available_skills"
 
 // Listing returns the section of the system prompt that lists skills, in a
-// ListingTag tag, each tag on a line of its own: what skills are for, how to
-// load one with tool, the tool that reads files, and how to read the paths
-// its instructions name, and then each skill's name, description and
-// location in an AvailableTag tag, escaped, as the Agent Skills standard
-// writes them. A skill whose DisableModelInvocation is set is left out, and
-// so is the whole listing when none is left, or when tool is "", since the
-// model could load none.
+// ListingTag tag, each tag on a line of its own: each skill's name,
+// description and location in an AvailableTag tag, escaped, as the Agent
+// Skills standard writes them. A skill whose DisableModelInvocation is set
+// is left out, and so is the whole listing when none is left, or when tool,
+// the tool that reads files, is "", since the model could load none.
 func Listing(skills []Skill, tool string) string {
 	skills = slices.DeleteFunc(slices.Clone(skills), func(s Skill) bool { return s.DisableModelInvocation })
 	if len(skills) == 0 || tool == "" {
@@ -314,9 +312,6 @@ func Listing(skills []Skill, tool string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "<%s>\n", ListingTag)
-	b.WriteString("The following skills provide specialized instructions for specific tasks.\n")
-	fmt.Fprintf(&b, "Use the %s tool to load a skill's file when the task matches its description.\n", tool)
-	b.WriteString("When a skill file references a relative path, resolve it against the skill directory (the folder that holds SKILL.md) and use that absolute path in tool commands.\n\n")
 	fmt.Fprintf(&b, "<%s>\n", AvailableTag)
 	for _, s := range skills {
 		b.WriteString("  <skill>\n")
