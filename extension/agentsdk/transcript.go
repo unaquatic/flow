@@ -20,11 +20,8 @@ const maxProjectKey = 200
 
 // ProjectKey returns the name of the folder, under the projects folder of
 // Claude Code's configuration directory, that holds the transcripts of the
-// conversations held in folder dir, as the CLI names it: dir with its links
-// resolved, each character that is not an ASCII letter or digit replaced by
-// a hyphen, and cut to 200 characters followed by a hash of dir when
-// longer. The CLI counts in UTF-16, as it is written in JavaScript, so a
-// character beyond the Basic Multilingual Plane becomes two hyphens.
+// conversations held in folder dir, as the CLI names it: PathKey of dir
+// made absolute, with its links resolved.
 func ProjectKey(dir string) string {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
@@ -32,7 +29,17 @@ func ProjectKey(dir string) string {
 	if real, err := filepath.EvalSymlinks(dir); err == nil {
 		dir = real
 	}
-	units := utf16.Encode([]rune(dir))
+	return PathKey(dir)
+}
+
+// PathKey returns the project key the CLI makes of the absolute path p, as
+// it is written on its platform, such as C:\proj on Windows: each character
+// that is not an ASCII letter or digit replaced by a hyphen, and cut to 200
+// characters followed by a hash of p when longer. The CLI counts in UTF-16,
+// as it is written in JavaScript, so a character beyond the Basic
+// Multilingual Plane becomes two hyphens.
+func PathKey(p string) string {
+	units := utf16.Encode([]rune(p))
 	var b strings.Builder
 	for _, u := range units {
 		if u < 0x80 && (u >= 'a' && u <= 'z' || u >= 'A' && u <= 'Z' || u >= '0' && u <= '9') {

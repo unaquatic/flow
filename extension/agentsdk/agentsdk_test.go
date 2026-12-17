@@ -334,20 +334,37 @@ func TestReplay(t *testing.T) {
 	}
 }
 
-// TestProjectKey checks that project keys are named as the CLI names
-// them: the reference keys of ASCII paths are those of the Agent SDK's own
-// function, and a character beyond the Basic Multilingual Plane counts as
-// its two UTF-16 units, as JavaScript counts it.
-func TestProjectKey(t *testing.T) {
+// TestPathKey checks that project keys are named as the CLI names them,
+// whatever the platform the test runs on: the reference keys of ASCII paths
+// are those of the Agent SDK's own function, a Windows path keeps its drive
+// letter, and a character beyond the Basic Multilingual Plane counts as its
+// two UTF-16 units, as JavaScript counts it.
+func TestPathKey(t *testing.T) {
 	long := "/projects/" + strings.Repeat("a", 220) + "/end"
-	for dir, want := range map[string]string{
-		"/Users/x/my.proj": "-Users-x-my-proj",
-		long:               "-projects-" + strings.Repeat("a", 190) + "-g4t2uq",
-		"/é/😀":             "-----",
+	for p, want := range map[string]string{
+		"/Users/x/my.proj":   "-Users-x-my-proj",
+		`C:\Users\x\my.proj`: "C--Users-x-my-proj",
+		long:                 "-projects-" + strings.Repeat("a", 190) + "-g4t2uq",
+		"/é/😀":               "-----",
 	} {
-		if got := ProjectKey(dir); got != want {
-			t.Errorf("ProjectKey(%q) = %q, want %q", dir, got, want)
+		if got := PathKey(p); got != want {
+			t.Errorf("PathKey(%q) = %q, want %q", p, got, want)
 		}
+	}
+}
+
+// TestProjectKey checks that ProjectKey keys a folder by its absolute path
+// with its links resolved, as the CLI finds it from its working directory:
+// a temporary folder lies under a link on macOS.
+func TestProjectKey(t *testing.T) {
+	dir := t.TempDir()
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	if got, want := ProjectKey("."), PathKey(real); got != want {
+		t.Errorf("ProjectKey(%q) in %s = %q, want %q", ".", dir, got, want)
 	}
 }
 
