@@ -289,6 +289,47 @@ func TestCtrlOLeavesKeptToolsExpanded(t *testing.T) {
 	check("Ctrl+O again", true, false)
 }
 
+// TestCtrlOLeavesContextCollapsed checks that the system prompt's Context
+// box starts collapsed, even among tool calls that start expanded, that
+// Ctrl+O, expanding and collapsing the calls, leaves it so, and that a click
+// still opens it.
+func TestCtrlOLeavesContextCollapsed(t *testing.T) {
+	ui := newInputTestUI(t)
+	ui.Apply(ui.service.SetToolsExpanded(true))
+	ui.AddMessage(systemText("s1", "# Calc\n\n- Use tabs."))
+	ui.AddMessage(agentParts("a1", message.ToolPart{ID: "t1", CallID: "t1", Name: "bash", State: message.ToolStateCompleted{
+		Input: json.RawMessage(`{"command":"go test ./..."}`), Output: "ok"}}))
+	var sysBox *SystemBox
+	for b := range ui.messageWidgets["s1"].Boxes() {
+		if sys, ok := b.Content.(*SystemBox); ok {
+			sysBox = sys
+		}
+	}
+	if sysBox == nil {
+		t.Fatal("no Context box for the system message")
+	}
+	bash := slices.Collect(ui.messageWidgets["a1"].ToolBoxes())[0]
+	check := func(when string, ctx, call bool) {
+		t.Helper()
+		if sysBox.Open() != ctx || bash.Open() != call {
+			t.Errorf("%s: Context open %v, bash %v; want %v, %v", when, sysBox.Open(), bash.Open(), ctx, call)
+		}
+	}
+	check("new, tools expanded", false, true)
+	press := func() {
+		t.Helper()
+		ui.HandleKey(input.NewParser().Parse([]byte("\x0f"))[0].Key) // Ctrl+O
+	}
+	press()
+	check("Ctrl+O", false, false)
+	press()
+	check("Ctrl+O again", false, true)
+	clickSystem(ui, "s1")
+	check("click", true, true)
+	press()
+	check("Ctrl+O after the click", true, false)
+}
+
 // TestCtrlOTogglesTools checks that tool calls and step changes start
 // collapsed, that Ctrl+O expands every one and those added after it, and
 // that it collapses them again. A bare "o" still goes to the input. While the
