@@ -80,6 +80,10 @@ type ToolOutput struct {
 	// Text, such as the image a read of an image file returns. A failed
 	// run's are dropped.
 	Attachments []message.FilePart
+	// Metadata is data about the run for clients, which the model does not
+	// see, such as the answers a question call got, as the completed call
+	// stores it. A failed run's is dropped. Its values encode as JSON.
+	Metadata map[string]any
 }
 
 // WireTool returns the model-visible definition without the local executor.
@@ -113,4 +117,6 @@ type ToolResult struct {
 	IsError bool
 	// Attachments are the files the tool returned beside Content.
 	Attachments []message.FilePart
+	// Metadata is the data about the run the tool returned for clients.
+	Metadata map[string]any
 }

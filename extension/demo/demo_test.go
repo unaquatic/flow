@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"go/format"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -196,6 +197,46 @@ func TestTodoOutput(t *testing.T) {
 		}
 		if out.Text != seg.Tool.Output {
 			t.Errorf("todo %s returns %q, want the demo's output %q", seg.Tool.Input, out.Text, seg.Tool.Output)
+		}
+	}
+}
+
+// cannedAnswers is an agent.Asker that answers with the answers of a demo
+// question call, as its metadata holds them.
+type cannedAnswers []agent.Answer
+
+func (a cannedAnswers) Ask(context.Context, agent.ToolCallRef, []agent.Question) ([]agent.Answer, error) {
+	return a, nil
+}
+
+// TestQuestionOutput checks that each question call of the demo returns
+// the output and metadata that the built-in question tool returns for the
+// call's input, when the user gives the answers its metadata holds.
+func TestQuestionOutput(t *testing.T) {
+	i := slices.IndexFunc(tools.All(), func(tl agent.Tool) bool { return tl.Name == "question" })
+	if i < 0 {
+		t.Fatal("no built-in question tool")
+	}
+	question := tools.All()[i]
+	for _, seg := range Segments {
+		if seg.Tool == nil || seg.Tool.Name != "question" {
+			continue
+		}
+		var args map[string]any
+		if err := json.Unmarshal(seg.Tool.Input, &args); err != nil {
+			t.Fatal(err)
+		}
+		answers, ok := seg.Tool.Metadata["answers"].([]agent.Answer)
+		if !ok {
+			t.Fatalf("question %s holds no answers", seg.Tool.Input)
+		}
+		ctx := agent.WithAsker(t.Context(), cannedAnswers(answers), agent.ToolCallRef{CallID: "call_1"})
+		out, err := question.Execute(ctx, args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Text != seg.Tool.Output || !reflect.DeepEqual(out.Metadata, seg.Tool.Metadata) {
+			t.Errorf("question %s returns %q, %v; want the demo's %q, %v", seg.Tool.Input, out.Text, out.Metadata, seg.Tool.Output, seg.Tool.Metadata)
 		}
 	}
 }

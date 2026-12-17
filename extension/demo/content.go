@@ -33,6 +33,9 @@ type Tool struct {
 	// as agent.FailedToolRun's text for a failed run or agent.ToolFailure's
 	// content for a failed tool.
 	Error string
+	// Metadata is the data about the run that a completed call returns for
+	// clients, such as the answers a question call got.
+	Metadata map[string]any
 }
 
 var Prompts = []string{
@@ -42,7 +45,8 @@ var Prompts = []string{
 }
 
 // Segments are the steps of the demo reply. Its calls use every built-in
-// tool and end in every way a real call ends: completed, a run that exits
+// tool, a question answered among them, and end in every way a real call
+// ends: completed, a run that exits
 // nonzero with and without output, times out, or is cancelled, a tool that
 // fails, a tool that is not found, and a call that is interrupted. Its bash
 // calls include a long command, a multi-line one, and one with a timeout; a
@@ -233,6 +237,15 @@ var Segments = []Segment{
 		Tool: &Tool{
 			Name: "bash", Input: json.RawMessage(`{"command":"go test ./calculator/... -cover","description":"Check test coverage"}`),
 			Output: "ok  \texample/calculator\t0.004s\tcoverage: 100.0% of statements\n",
+		},
+	},
+	{
+		Text: "The tests cover every statement. Before I wrap up, one choice is yours.",
+		Tool: &Tool{
+			Name:     "question",
+			Input:    json.RawMessage(`{"questions":[{"question":"Should I also add a Remainder method with the same zero check?","header":"Remainder","options":[{"label":"Not now (Recommended)","description":"Keep this change to Divide"},{"label":"Yes","description":"Add Remainder and its tests"}]}]}`),
+			Output:   "The user answered your question.\n\nShould I also add a Remainder method with the same zero check?\n- Not now (Recommended)",
+			Metadata: map[string]any{"answers": []agent.Answer{{Options: []string{"Not now (Recommended)"}}}},
 		},
 	},
 	{Text: summary},

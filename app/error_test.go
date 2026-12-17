@@ -64,6 +64,8 @@ func TestErrorOfCode(t *testing.T) {
 		{ErrAlreadyThere, CodeAlreadyThere},
 		{ErrNoBranches, CodeNoBranches},
 		{extension.ErrRefused, CodeRefused},
+		{ErrNoQuestion, CodeQuestionNotFound},
+		{ErrInvalidAnswer, CodeInvalidAnswer},
 		{ErrModelFormat, CodeInvalidModel},
 		{ErrNoModelSet, CodeNoModelSet},
 		{ErrNoModel, CodeModelNotFound},

@@ -1,0 +1,21 @@
+=== text ===
+|■ Cache DB [1/2] [enter answer] [tab question] [esc back]               |
+|                                                                        |
+|  Which database should the cache use?                                  |
+|                                                                        |
+|■ Redis, it is deployed already                                         |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+=== fg ===
+|A AAAAA AA AAAAA BBBBBB BBBBBBB BBBB BBBBBBBBB BBBB BBBBB               |
+|                                                                        |
+|  AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA                                  |
+|                                                                        |
+|A AAAAAA AA AA AAAAAAAA AAAAAAA                                         |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+=== legend ===
+A #e6e6e6
+B #8a8a8a

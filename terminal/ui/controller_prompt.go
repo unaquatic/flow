@@ -53,14 +53,18 @@ func (s *Service) CancelPrompt() []UIEvent {
 }
 
 // InputHint returns the hint the input shows while it is empty at now:
-// QuitHint while a second Ctrl+C quits, and otherwise the placeholder of the
-// open question, or "".
+// QuitHint while a second Ctrl+C quits, QuestionPlaceholder while it takes a
+// typed answer to a question the model asks, and otherwise the placeholder
+// of the open question, or "".
 func (s *Service) InputHint(now time.Time) string {
 	if s.state.Login != nil {
 		return "Paste code#state or callback URL"
 	}
 	if s.QuitArmed(now) {
 		return QuitHint
+	}
+	if s.QuestionTyping() {
+		return QuestionPlaceholder
 	}
 	if p := s.state.Prompt; p != nil {
 		return p.Placeholder

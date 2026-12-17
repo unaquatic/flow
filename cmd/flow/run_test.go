@@ -339,6 +339,50 @@ func TestRunAppOptions(t *testing.T) {
 	}
 }
 
+// TestRunQuestionFailsAtOnce checks that a printed run offers the question
+// tool, as flow does by default, but that a question the model asks there,
+// which no one is there to answer, fails at once, telling the model to go
+// on, and that the run goes on to its answer.
+func TestRunQuestionFailsAtOnce(t *testing.T) {
+	o := RunOptions{Format: OutputText}
+	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
+		`"extensions":{"snapshot":{"enabled":false},"titling":{"enabled":false},"skills":{"enabled":false}}}`
+	a, gw, _ := newRunTestAppWith(t, "", settings, o.AppOptions())
+	calls := 0
+	gw.StreamFunc = func() (agent.StreamResponse, error) {
+		calls++
+		if calls == 1 {
+			return agenttest.ToolCallResponse("c1", "question", `{"questions":[{"question":"Which?","header":"Which","options":[{"label":"A"}]}]}`), nil
+		}
+		return agenttest.TextResponse("Went with A."), nil
+	}
+
+	var out strings.Builder
+	if err := runPrompt(t.Context(), &out, a, o, "pick one"); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); got != "Went with A.\n" {
+		t.Errorf("output = %q, want the answer after the question failed", got)
+	}
+	if len(gw.StreamCalls) != 2 {
+		t.Fatalf("gateway saw %d requests, want 2", len(gw.StreamCalls))
+	}
+	if !slices.ContainsFunc(gw.StreamTools[0], func(d agent.ToolDefinition) bool { return d.Name == "question" }) {
+		t.Errorf("tools offered = %+v, want question among them", gw.StreamTools[0])
+	}
+	var result message.ToolResultPart
+	for _, m := range gw.StreamCalls[1] {
+		for _, p := range m.Content {
+			if r, ok := p.(message.ToolResultPart); ok {
+				result = r
+			}
+		}
+	}
+	if !result.IsError || !strings.HasPrefix(result.Text, agent.ErrNoAsker.Error()) {
+		t.Errorf("question call ended %+v, want it failed as no one can answer", result)
+	}
+}
+
 // TestCheckTools checks that a printed run refuses a name of --tools or
 // --exclude-tools that no built-in tool has, naming the flag and the name,
 // before the app starts, and takes the names of built-in tools.

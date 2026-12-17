@@ -172,6 +172,37 @@ func todoTurn(ui *UI) {
 	))
 }
 
+// questionFrameInput asks which database the cache uses, of two, and which
+// checks run, of two, which takes several.
+const questionFrameInput = `{"questions":[` +
+	`{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite (Recommended)","description":"Reuse the app database"},{"label":"In memory","description":"Fast, but lost on restart"}]},` +
+	`{"question":"Which checks should run before commit?","header":"Checks","options":[{"label":"go vet"},{"label":"go test"},{"label":"staticcheck","description":"Extra lints"}],"multiple":true}]}`
+
+// frameQuestion returns the request of questionFrameInput's questions, as
+// the app asks them.
+func frameQuestion(t *testing.T) app.QuestionRequest {
+	t.Helper()
+	var in struct {
+		Questions []agent.Question `json:"questions"`
+	}
+	if err := json.Unmarshal([]byte(questionFrameInput), &in); err != nil {
+		t.Fatal(err)
+	}
+	return app.QuestionRequest{ID: "que_1", MessageID: "a1", CallID: "c1", Questions: in.Questions}
+}
+
+// questionTurn adds a reply that says what it asks, makes a question call
+// of questionFrameInput in state, and then runs the tests.
+func questionTurn(ui *UI, state func(json.RawMessage) message.ToolState) {
+	showSteps(ui)
+	ui.AddMessage(agentParts("a1",
+		message.TextPart{ID: "a1-text", Text: "Two choices are yours."},
+		message.ToolPart{ID: "a1-question", CallID: "c1", Name: "question", State: state(json.RawMessage(questionFrameInput))},
+		message.ToolPart{ID: "a1-bash", CallID: "c2", Name: "bash", State: message.ToolStateCompleted{
+			Input: json.RawMessage(`{"command":"go test ./..."}`), Output: "ok"}},
+	))
+}
+
 // toolRowsTurn adds a turn of three replies: a1, which says what it does and
 // makes two calls, a2, the next step, which makes one, and a3, which sums up.
 func toolRowsTurn(ui *UI) {
@@ -509,6 +540,29 @@ func TestTranscriptFrames(t *testing.T) {
 		{name: "agent_tool_todo_clicked", h: 6, add: func(ui *UI) {
 			todoTurn(ui)
 			clickTool(ui, "a1", 1)
+		}},
+		// A question call shows expanded, as a todo call does: while it
+		// waits, its questions in the text color under the headers they
+		// name, and the status that it waits for the answer.
+		{name: "agent_tool_question_waiting", h: 10, add: func(ui *UI) {
+			questionTurn(ui, func(in json.RawMessage) message.ToolState {
+				return message.ToolStateRunning{Input: in}
+			})
+		}},
+		// Once answered, the questions are muted, and the answers stand out
+		// under them, a typed answer quoted.
+		{name: "agent_tool_question_answered", h: 12, add: func(ui *UI) {
+			questionTurn(ui, func(in json.RawMessage) message.ToolState {
+				return message.ToolStateCompleted{Input: in, Output: "The user answered your questions.", Metadata: map[string]any{
+					"answers": []agent.Answer{{Options: []string{"SQLite (Recommended)"}}, {Options: []string{"go vet", "staticcheck"}, Text: "also gofmt"}},
+				}}
+			})
+		}},
+		// A dismissed call shows its questions muted, under [dismissed].
+		{name: "agent_tool_question_dismissed", h: 10, add: func(ui *UI) {
+			questionTurn(ui, func(in json.RawMessage) message.ToolState {
+				return message.ToolStateError{Input: in, Error: agent.FailedToolRun("The user dismissed the questions.", "dismissed").Text}
+			})
 		}},
 		// Hiding the tool marker in /config leaves the padding before each
 		// row blank, and the rows' text where it was.
@@ -2048,6 +2102,28 @@ func TestMenuFrames(t *testing.T) {
 				ui.HandleBannerKey(&input.KeyEvent{Name: input.KeyDown})
 			}
 			ui.HandleBannerKey(&input.KeyEvent{Name: input.KeyRight})
+		}},
+		// A question the model asks opens in the banner: its header, which
+		// of how many questions it is, and its keys, then the question, and
+		// its options, each with what it means, and the row that types an
+		// answer of the user's own. The input is hidden.
+		{name: "banner_question", h: 11, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+		}},
+		// The options of a question that takes several are checked as space
+		// checks them, and enter confirms them.
+		{name: "banner_question_multiple", h: 12, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+			ui.Apply(ui.service.ChooseQuestionRow(QuestionRow(0)))
+			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(0)))
+			ui.Apply(ui.service.ToggleQuestionRow(QuestionRow(2)))
+		}},
+		// The row that types an answer shows the input under the question,
+		// which takes the answer.
+		{name: "banner_question_typing", h: 8, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenQuestion(ui.service.SessionID(), frameQuestion(t)))
+			ui.Apply(ui.service.ChooseQuestionRow(CustomRow))
+			ui.input.InsertText("Redis, it is deployed already")
 		}},
 		{name: "session_menu", h: 11, open: func(ui *UI) {
 			ui.ShowSessionMenu(EventSessionMenuShow{Items: sessions})

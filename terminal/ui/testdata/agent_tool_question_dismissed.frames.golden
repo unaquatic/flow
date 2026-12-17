@@ -1,0 +1,26 @@
+=== text ===
+|■ Two choices are yours.                |
+|                                        |
+|■ Question Cache DB, Chec… [dismissed]  |
+|                                        |
+|  Which database should the cache use?  |
+|  Which checks should run before        |
+|  commit?                               |
+|                                        |
+|■ Bash go test                          |
+|                                        |
+=== fg ===
+|A BBB BBBBBBB BBB BBBBBB                |
+|                                        |
+|C CCCCCCCC CCCCC CCC CCCCC CCCCCCCCCCC  |
+|                                        |
+|  CCCCC CCCCCCCC CCCCCC CCC CCCCC CCCC  |
+|  CCCCC CCCCCC CCCCCC CCC CCCCCC        |
+|  CCCCCCC                               |
+|                                        |
+|C CCCC CC CCCC                          |
+|                                        |
+=== legend ===
+A #eb7513
+B #e6e6e6
+C #8a8a8a

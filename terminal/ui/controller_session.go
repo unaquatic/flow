@@ -466,7 +466,8 @@ func TruncateWidthLeft(s string, n int) string {
 func (s *Service) HideSessionMenu() []UIEvent {
 	s.state.SessionMenuVisible = false
 	s.state.SessionChoices = nil
-	return []UIEvent{EventSessionMenuHide{}}
+	// A question that waited for the list to close shows now.
+	return append([]UIEvent{EventSessionMenuHide{}}, s.ShowPendingQuestion()...)
 }
 
 // SessionPrompts loads the latest limit prompts on a session's active branch

@@ -14,17 +14,21 @@
 //   - grep: the number of matches once it completes;
 //   - ls: the label "List";
 //   - todo: the list it writes, and how many of its items are done,
-//     expanded whatever Ctrl+O says.
+//     expanded whatever Ctrl+O says;
+//   - question: the questions it asks, and the answers it got, expanded
+//     whatever Ctrl+O says, as QuestionView gives them.
 //
 // Any other tool's call, such as glob's, shows as the box shows every call.
 package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/unaquatic/flow/agent"
 	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/flow/extension/tools/internal/builtin"
 	"github.com/unaquatic/flow/internal/shell"
@@ -81,8 +85,85 @@ func (*Extension) FormatTool(call message.ToolPart) (ui.ToolView, bool) {
 		return ui.ToolView{Label: "List", ParamInHeader: true}, true
 	case "todo":
 		return TodoView(call), true
+	case "question":
+		return QuestionView(call), true
 	}
 	return ui.ToolView{}, false
+}
+
+// QuestionWaiting is the status of a question call while it waits for the
+// user's answers.
+const QuestionWaiting = "[waiting]"
+
+// QuestionView returns how a question call shows: expanded whatever Ctrl+O
+// says, labelled "Question", the headers of its questions in the header, and
+// each question a line, muted once answered, with what the user picked and
+// typed after an arrow on the line below it, as "→ go vet, \"gofmt\"", the
+// typed text quoted, which stand for its output. While it waits, its status
+// is QuestionWaiting. A dismissed call shows its questions under the status
+// "[dismissed]", and a call that failed otherwise why it failed. Input that
+// holds no valid questions shows as the box shows any call's.
+func QuestionView(call message.ToolPart) ui.ToolView {
+	view := ui.ToolView{Label: "Question", Unnoted: []string{"questions"}, BodyLang: "text"}
+	v, ok := ui.DecodeToolArgs(call.Input())["questions"]
+	if !ok {
+		return view
+	}
+	qs, err := builtin.ParseQuestions(v)
+	if err != nil {
+		return view
+	}
+	view.KeepExpanded = true
+	headers := make([]string, 0, len(qs))
+	for _, q := range qs {
+		if q.Header != "" {
+			headers = append(headers, q.Header)
+		}
+	}
+	view.Summary = strings.Join(headers, ", ")
+
+	var answers []agent.Answer
+	switch state := call.State.(type) {
+	case message.ToolStateRunning:
+		view.Status = QuestionWaiting
+	case message.ToolStateCompleted:
+		answers, _ = builtin.QuestionAnswers(state.Metadata)
+		view.OutputInBody = true
+	case message.ToolStateError:
+		// The model reads why it was dismissed, which the status tells.
+		status, _ := ui.ErrorStatus(state.Error)
+		view.OutputInBody = status == "["+builtin.DismissedNote+"]"
+	}
+	// The questions stand out while they wait, and the answers once given.
+	ended := !Waiting(call)
+	for i, q := range qs {
+		view.Lines = append(view.Lines, ui.ToolLine{Text: q.Question, Muted: ended})
+		if i < len(answers) {
+			view.Lines = append(view.Lines, ui.ToolLine{Text: "→ " + AnswerText(answers[i])})
+		}
+	}
+	return view
+}
+
+// Waiting reports whether call has not ended: its input streams, or it
+// waits for the answers.
+func Waiting(call message.ToolPart) bool {
+	switch call.State.(type) {
+	case message.ToolStatePending, message.ToolStateRunning:
+		return true
+	}
+	return false
+}
+
+// AnswerText returns answer as a question call's box shows it: the labels
+// picked, and then the text typed, in quotes, on one line, separated by
+// commas.
+func AnswerText(a agent.Answer) string {
+	parts := slices.Clone(a.Options)
+	if text := strings.Join(strings.Fields(a.Text), " "); text != "" {
+		parts = append(parts, `"`+text+`"`)
+	}
+	return strings.Join(parts, ", ")
 }
 
 // TodoView returns how a todo call shows: expanded whatever Ctrl+O says, the

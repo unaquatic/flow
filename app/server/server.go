@@ -75,6 +75,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /session/{id}/navigate", s.handleNavigate)
 	mux.HandleFunc("GET /session/{id}/branch", s.handleBranchList)
 	mux.HandleFunc("POST /session/{id}/branch", s.handleBranchSwitch)
+	mux.HandleFunc("GET /session/{id}/question", s.handleQuestionList)
+	mux.HandleFunc("POST /session/{id}/question/{requestID}/answer", s.handleQuestionAnswer)
+	mux.HandleFunc("POST /session/{id}/question/{requestID}/dismiss", s.handleQuestionDismiss)
 	mux.HandleFunc("GET /event", s.handleEvents)
 	return s.Guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if h, pattern := mux.Handler(r); pattern == "" {
@@ -167,6 +170,8 @@ var codeStatus = map[app.ErrorCode]int{
 	app.CodeAlreadyThere:      http.StatusConflict,
 	app.CodeNoBranches:        http.StatusNotFound,
 	app.CodeRefused:           http.StatusBadRequest,
+	app.CodeQuestionNotFound:  http.StatusNotFound,
+	app.CodeInvalidAnswer:     http.StatusBadRequest,
 
 	app.CodeInvalidModel:       http.StatusBadRequest,
 	app.CodeNoModelSet:         http.StatusBadRequest,

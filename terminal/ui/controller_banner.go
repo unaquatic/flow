@@ -176,7 +176,9 @@ func (s *Service) OpenBanner(kind Banner) {
 	s.state.LoginCompleting = false
 }
 
-// CancelBanner hides the active banner. It does not cancel app operations.
+// CancelBanner hides the active banner. It does not cancel app operations. A
+// question that waited for the banner to close shows in its place, as
+// ShowPendingQuestion shows it.
 func (s *Service) CancelBanner() []UIEvent {
 	if s.state.Banner == NoBanner {
 		return nil
@@ -187,7 +189,7 @@ func (s *Service) CancelBanner() []UIEvent {
 	if login {
 		out = append(out, EventInputHintChanged{})
 	}
-	return out
+	return append(out, s.ShowPendingQuestion()...)
 }
 
 // Closing returns an action that hides the banner and then runs run.
@@ -197,8 +199,12 @@ func (s *Service) Closing(run func() []UIEvent) func() []UIEvent {
 	}
 }
 
-// HandleBannerSelect runs the banner row that value identifies.
+// HandleBannerSelect runs the banner row that value identifies, such as an
+// option of a question, as ChooseQuestionRow chooses it.
 func (s *Service) HandleBannerSelect(value any) []UIEvent {
+	if s.state.Banner == QuestionBanner {
+		return s.ChooseQuestionRow(value)
+	}
 	if m := s.state.Menu; m != nil {
 		return m.Choose(value)
 	}
@@ -206,8 +212,12 @@ func (s *Service) HandleBannerSelect(value any) []UIEvent {
 }
 
 // HandleBannerSearch narrows the banner's menu or session tree to the text of
-// its search field.
+// its search field. The input of a question searches nothing: it holds a
+// typed answer.
 func (s *Service) HandleBannerSearch(query string) []UIEvent {
+	if s.state.Banner == QuestionBanner {
+		return nil
+	}
 	if m := s.state.Menu; m != nil {
 		return m.Search(query)
 	}

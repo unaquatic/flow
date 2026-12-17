@@ -75,9 +75,14 @@ func (s *Service) SessionID() message.SessionID {
 	return s.state.Session.ID
 }
 
-// SetSession makes sess the active session, with no turn in progress. The
-// caller must call it from the event-loop goroutine.
+// SetSession makes sess the active session, with no turn in progress. A
+// question of the session left, which waits for a banner or the session list
+// to close, is dropped, since leaving the session stops the run that asked
+// it. The caller must call it from the event-loop goroutine.
 func (s *Service) SetSession(sess *session.Session) {
+	if f := s.state.Question; f != nil && f.Session != sess.ID {
+		s.state.Question = nil
+	}
 	s.state.Session = sess
 	s.state.TurnStart = time.Time{}
 	id := sess.ID

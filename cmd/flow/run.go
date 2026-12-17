@@ -84,7 +84,8 @@ func (o RunOptions) PrintOnly() bool {
 
 // AppOptions returns the options of the app the run starts on: in the
 // folder of the session that Session names, with the instructions, step
-// limit, tools and skills that o's flags choose.
+// limit, tools and skills that o's flags choose. No one is there to answer
+// the model's questions, which fail at once.
 func (o RunOptions) AppOptions() app.Options {
 	sel := tools.Selection{Only: o.Tools, Exclude: o.ExcludeTools}
 	return app.Options{
@@ -93,6 +94,7 @@ func (o RunOptions) AppOptions() app.Options {
 		NoInstructionFiles: o.NoContextFiles,
 		Instructions:       o.Instructions,
 		MaxSteps:           o.MaxSteps,
+		NoQuestions:        true,
 	}
 }
 

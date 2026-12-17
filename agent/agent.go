@@ -79,6 +79,11 @@ type Agent struct {
 	// Store stores each turn's agent message in session SessionID once
 	// the turn ends, also when it fails or is stopped. Nil stores nothing.
 	Store MessageStore
+
+	// Asker puts the questions of the tool calls to the user, as AskUser
+	// asks them, bound to each call. Nil leaves no one to answer them, and
+	// AskUser then reports ErrNoAsker.
+	Asker Asker
 }
 
 // MessageStore stores the messages of an agent's turns, as session.Store
@@ -255,9 +260,10 @@ func (a *Agent) Emit(ev Event) {
 
 // ExecTools executes pending calls in order, updating each call's part as it
 // starts running and ending it when it finishes, and reports how many calls
-// it processed. Each call retains one part ID across state changes. A call
-// whose input the provider never ended fails without running, as it would
-// act on part of its arguments.
+// it processed. Each call retains one part ID across state changes, and runs
+// with Asker bound to it, as WithAsker binds it. A call whose input the
+// provider never ended fails without running, as it would act on part of its
+// arguments.
 func (a *Agent) ExecTools(ctx context.Context, s *TurnState) int {
 	calls := 0
 	for slot, tp := range s.PendingTools() {
@@ -272,7 +278,8 @@ func (a *Agent) ExecTools(ctx context.Context, s *TurnState) int {
 		}
 		s.UpdatePart(slot, tp.WithState(message.ToolStateRunning{Input: input, StartedAt: started}))
 
-		res := a.Tools.Execute(ctx, ToolCall{ID: tp.CallID, Name: tp.Name, Args: input})
+		callCtx := WithAsker(ctx, a.Asker, ToolCallRef{MessageID: s.MessageID, CallID: tp.CallID})
+		res := a.Tools.Execute(callCtx, ToolCall{ID: tp.CallID, Name: tp.Name, Args: input})
 		s.EndPart(slot, tp.WithState(ToolStateFor(res, input, started)))
 		calls++
 	}
@@ -294,6 +301,7 @@ func ToolStateFor(res ToolResult, input json.RawMessage, started time.Time) mess
 		Input:       input,
 		Output:      res.Content,
 		Title:       res.Title,
+		Metadata:    res.Metadata,
 		Attachments: res.Attachments,
 		StartedAt:   started,
 		EndedAt:     ended,

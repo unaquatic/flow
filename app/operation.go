@@ -640,7 +640,8 @@ func (s Session) expandPrompt(snd SendInput, v agent.Variant, exts []extension.E
 // file has as it starts, and fails when the file cannot be read. The agent
 // stores each agent message when its turn ends. The model is offered the
 // tools in force in history, as agent.ToolsIn finds them, which the app's
-// tools then run by name.
+// tools then run by name, and whose questions go to the app's clients, as
+// Session.Asker puts them.
 func (s Session) runAgent(ctx context.Context, history []agent.Message, v agent.Variant) error {
 	cfg, err := s.app.config.Get()
 	if err != nil {
@@ -664,6 +665,7 @@ func (s Session) runAgent(ctx context.Context, history []agent.Message, v agent.
 		// The agent stores a stopped run's messages too, which the database
 		// is still open for: the app closes it only once its runs return.
 		Store: s.app.sessions,
+		Asker: s.Asker(),
 	}
 
 	return run.Run(ctx)

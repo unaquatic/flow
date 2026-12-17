@@ -83,6 +83,7 @@ func (s *Tools) Execute(ctx context.Context, call ToolCall) ToolResult {
 	}
 	if !out.IsError {
 		res.Attachments = out.Attachments
+		res.Metadata = out.Metadata
 	}
 	return res
 }

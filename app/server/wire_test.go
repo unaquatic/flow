@@ -88,6 +88,14 @@ func TestWireBodies(t *testing.T) {
 			{File: "old.go", Deletions: 12, Status: "deleted"},
 		}, Checkout: "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0"}},
 		{"POST /session/{id}/undo nothing checked out", CheckoutResponse{Files: []app.FileDiff{}}},
+		{"GET /session/{id}/question", []app.QuestionRequest{{
+			ID: "que_1", MessageID: "msg_1", CallID: "call_1", AskedAt: created,
+			Questions: []agent.Question{
+				{Question: "Which database should the cache use?", Header: "Cache DB", Options: []agent.QuestionOption{{Label: "SQLite", Description: "Reuse the app database"}, {Label: "In memory"}}},
+				{Question: "What should the command be called?", Header: "Name", Options: []agent.QuestionOption{}},
+			},
+		}}},
+		{"GET /session/{id}/question none", []app.QuestionRequest{}},
 		{"GET /auth", []AuthStatus{
 			{Provider: "provider-a", Active: "00000000-0000-0000-0000-000000000001", Accounts: []AccountStatus{
 				{ID: "00000000-0000-0000-0000-000000000001", Kind: agent.CredentialOAuth, Source: agent.CredentialSourceStore},

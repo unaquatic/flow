@@ -1,12 +1,14 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"iter"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/unaquatic/flow/agent/message"
@@ -76,10 +78,12 @@ func (s *Server) streamSend(w http.ResponseWriter, r *http.Request, input app.Se
 
 // streamRun runs run in the request and answers with its events as
 // server-sent events, framed as handleEvents frames them, ending the response
-// once the run has ended. A failed run's error is in its last event,
-// EventAgentEnded. A run that cannot start is answered with its error status
-// instead, and a client that leaves stops the run, as does one that takes no
-// write within Options.WriteTimeout.
+// once the run has ended. While no event comes, as while the run waits on a
+// question, a keepalive comment goes every Options.Heartbeat, as on GET
+// /event. A failed run's error is in its last event, EventAgentEnded. A run
+// that cannot start is answered with its error status instead, and a client
+// that leaves stops the run, at once, even while no event comes, as does one
+// that takes no write within Options.WriteTimeout.
 func (s *Server) streamRun(w http.ResponseWriter, r *http.Request, run iter.Seq2[app.Event, error]) {
 	if _, ok := w.(http.Flusher); !ok {
 		respondErr(w, errStreamingUnsupported)
@@ -95,6 +99,11 @@ func (s *Server) streamRun(w http.ResponseWriter, r *http.Request, run iter.Seq2
 		}
 		if stream == nil {
 			stream = s.StartStream(w)
+			// The run holds the session now, so that Stop stops this run
+			// alone. Without it, a client that left would be noticed only
+			// as the next event came.
+			defer context.AfterFunc(r.Context(), s.session(r).Stop)()
+			defer stream.KeepAlive(s.opts.heartbeat())()
 		}
 		// Leaving the loop stops the run.
 		if r.Context().Err() != nil || stream.Event(ev) != nil {
@@ -104,7 +113,8 @@ func (s *Server) streamRun(w http.ResponseWriter, r *http.Request, run iter.Seq2
 }
 
 // EventStream writes the server-sent events of a streamed response, each
-// flushed to the client within a write timeout.
+// flushed to the client within a write timeout. Its writes may come from
+// more than one goroutine, as KeepAlive's do, one at a time.
 type EventStream struct {
 	// W is the response the events are written to.
 	W http.ResponseWriter
@@ -112,6 +122,34 @@ type EventStream struct {
 	RC *http.ResponseController
 	// Timeout bounds each write and its flush.
 	Timeout time.Duration
+
+	mu sync.Mutex
+}
+
+// KeepAlive writes a keepalive comment every interval, beside the stream's
+// other writes, until the stream fails a write or the returned func is
+// called, which returns once the comments have stopped.
+func (e *EventStream) KeepAlive(interval time.Duration) (stop func()) {
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+				if err := e.Comment("keepalive"); err != nil {
+					return
+				}
+			}
+		}
+	})
+	return func() {
+		close(done)
+		wg.Wait()
+	}
 }
 
 // StartStream starts w as a stream of server-sent events, as sse.Start
@@ -150,6 +188,8 @@ func (e *EventStream) Flush() error {
 // handler ends, is bounded too; the server clears it after that. A response
 // that cannot set deadlines is written without them.
 func (e *EventStream) write(encode func(io.Writer) error) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
 	if err := e.RC.SetWriteDeadline(time.Now().Add(e.Timeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return err
 	}

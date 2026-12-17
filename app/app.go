@@ -47,11 +47,12 @@ type App struct {
 	workingDir string
 	// lockDir holds the lock file of each session.
 	lockDir string
-	// noInstructionFiles, instructions and maxSteps are those of the
-	// Options the app was made with.
+	// noInstructionFiles, instructions, maxSteps and noQuestions are those
+	// of the Options the app was made with.
 	noInstructionFiles bool
 	instructions       string
 	maxSteps           int
+	noQuestions        bool
 
 	cancel    context.CancelFunc
 	workerCtx context.Context
@@ -65,6 +66,9 @@ type App struct {
 	// titlings holds the titling in progress on each session being titled,
 	// made when the first starts.
 	titlings map[message.SessionID]*Titling
+	// questions holds the question requests that runs wait on, by ID, made
+	// when the first is asked.
+	questions map[string]*WaitingQuestion
 }
 
 // Options are the parts of an App that its caller chooses, as cmd/flow
@@ -104,6 +108,12 @@ type Options struct {
 	// MaxSteps, when positive, limits the model responses of each run. Zero
 	// sets no limit.
 	MaxSteps int
+	// NoQuestions makes the questions that the model's tool calls put to
+	// the user fail at once, as agent.ErrNoAsker tells, as in a printed run,
+	// where no one is there to answer them. Without it a question waits
+	// until a client answers or dismisses it, or its run stops, as
+	// QuestionRequest describes.
+	NoQuestions bool
 }
 
 // New returns an App over the data directory that conf reads the config file
@@ -209,6 +219,7 @@ func New(ctx context.Context, conf *config.Service, opts Options) (*App, error) 
 		noInstructionFiles: opts.NoInstructionFiles,
 		instructions:       opts.Instructions,
 		maxSteps:           opts.MaxSteps,
+		noQuestions:        opts.NoQuestions,
 
 		workerCtx:  wCtx,
 		cancel:     wCancel,

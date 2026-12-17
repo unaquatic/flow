@@ -218,6 +218,9 @@ const (
 	GraphemeBanner
 	// TreeBanner shows the session tree.
 	TreeBanner
+	// QuestionBanner shows a question that the model asks, which
+	// UIState.Question holds.
+	QuestionBanner
 )
 
 // CacheMode is where replies show the cache use of their requests, as
@@ -684,6 +687,11 @@ type UIState struct {
 	Login *app.EventLoginPrompt
 	// LoginCompleting prevents a second submission during the token exchange.
 	LoginCompleting bool
+	// Question is the questions a tool call of the active session's run
+	// asks, which wait for the user's answers, or nil. The banner shows them
+	// while Banner is QuestionBanner; they wait for it while another banner,
+	// the session list, or a login is open.
+	Question *QuestionForm
 
 	// Running reports whether a run the terminal started on the active
 	// session has not ended yet: it is set when the run starts, and cleared
