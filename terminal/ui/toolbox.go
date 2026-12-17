@@ -326,11 +326,12 @@ func LineRowCount(line string, width int) int {
 	return max((utf8.RuneCountInString(line)+width-1)/width, 1)
 }
 
-// LineRows returns the rows lines take at width, as Rows counts them.
+// LineRows returns the rows lines take at width, each whole, as
+// ToolLine.Full gives it, as Rows counts them.
 func LineRows(lines []ToolLine, width int) int {
 	n := 0
 	for _, l := range lines {
-		n += LineRowCount(l.Text, width)
+		n += LineRowCount(l.Full(), width)
 	}
 	return n
 }
@@ -357,7 +358,8 @@ func KeepRows(text string, n, width int) (string, bool) {
 }
 
 // KeepLineRows returns the first n rows of lines at width, as KeepRows cuts
-// text, and whether it left any out.
+// text, and whether it left any out. A line it cuts keeps what fits of its
+// Text, and then of its Detail.
 func KeepLineRows(lines []ToolLine, n, width int) ([]ToolLine, bool) {
 	var out []ToolLine
 	left := n
@@ -365,9 +367,15 @@ func KeepLineRows(lines []ToolLine, n, width int) ([]ToolLine, bool) {
 		if left == 0 {
 			return out, true
 		}
-		rows := LineRowCount(l.Text, width)
+		rows := LineRowCount(l.Full(), width)
 		if rows > left {
-			l.Text = string([]rune(l.Text)[:left*width])
+			keep := left * width
+			text := []rune(l.Text)
+			if len(text) >= keep {
+				l.Text, l.Detail = string(text[:keep]), ""
+			} else {
+				l.Detail = string([]rune(l.Detail)[:keep-len(text)])
+			}
 			return append(out, l), true
 		}
 		out = append(out, l)
@@ -423,7 +431,8 @@ func (b *ToolBox) ParamsText(param string, command bool, notes []string) style.S
 }
 
 // LinesText returns lines one per row, each in the color of Lines or, when
-// Muted, in MutedFg.
+// Muted, in MutedFg, and its Detail after it in the color of Lines or, when
+// DetailMuted, in MutedFg.
 func (b *ToolBox) LinesText(lines []ToolLine) style.StyledText {
 	fg, muted := b.Lines.Fg(), b.MutedFg
 	var chunks []style.TextChunk
@@ -436,6 +445,13 @@ func (b *ToolBox) LinesText(lines []ToolLine) style.StyledText {
 			c.Fg = muted
 		}
 		chunks = append(chunks, c)
+		if line.Detail != "" {
+			d := style.TextChunk{Text: line.Detail, Fg: fg}
+			if line.DetailMuted {
+				d.Fg = muted
+			}
+			chunks = append(chunks, d)
+		}
 	}
 	return style.NewStyledText(chunks...)
 }

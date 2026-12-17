@@ -43,15 +43,15 @@ func TestQuestionCheck(t *testing.T) {
 }
 
 // TestAnswerString checks that an answer reads on one line: the labels
-// picked, then the text typed, quoted, its spaces joined.
+// picked, then the text typed, its spaces joined.
 func TestAnswerString(t *testing.T) {
 	for _, tt := range []struct {
 		a    agent.Answer
 		want string
 	}{
 		{agent.Answer{Options: []string{"SQLite"}}, "SQLite"},
-		{agent.Answer{Options: []string{"go vet", "staticcheck"}, Text: " also\n gofmt "}, `go vet, staticcheck, "also gofmt"`},
-		{agent.Answer{Text: "Redis"}, `"Redis"`},
+		{agent.Answer{Options: []string{"go vet", "staticcheck"}, Text: " also\n gofmt "}, "go vet, staticcheck, also gofmt"},
+		{agent.Answer{Text: "Redis"}, "Redis"},
 		{agent.Answer{}, ""},
 	} {
 		if got := tt.a.String(); got != tt.want {

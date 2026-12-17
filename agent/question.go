@@ -61,12 +61,12 @@ func (a Answer) Choices() int {
 func (a Answer) Unanswered() bool { return a.Choices() == 0 }
 
 // String returns a on one line, as the terminal UI shows it: the labels
-// picked, and then the text typed, in quotes, its runs of spaces joined into
-// one, separated by commas, as `go vet, staticcheck, "also gofmt"`.
+// picked, and then the text typed, its runs of spaces joined into one,
+// separated by commas, as "go vet, staticcheck, also gofmt".
 func (a Answer) String() string {
 	parts := slices.Clone(a.Options)
 	if text := strings.Join(strings.Fields(a.Text), " "); text != "" {
-		parts = append(parts, `"`+text+`"`)
+		parts = append(parts, text)
 	}
 	return strings.Join(parts, ", ")
 }

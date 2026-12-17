@@ -387,12 +387,14 @@ func TestToolBox_TodoShowsList(t *testing.T) {
 }
 
 // TestToolBox_QuestionShowsAnswers checks that a question call's header is
-// its label alone, whatever its questions' headers, and that it shows its
-// questions numbered, in the box's text color while it waits, with its
-// status, and muted once it ends, each always with an answer line under it, lined up with its text:
-// the answer the user gave, as the question tool returns it, in place of
-// its output, or, muted, ui.NotAnswered, while it waits, once dismissed, and
-// for a question left unanswered.
+// its label alone, whatever its questions' headers; that while it waits, it
+// shows its questions numbered, in the box's text color, each with a muted
+// ui.NotAnswered under it, lined up with its text, and its status; and that
+// once it ends, it shows them in place of its output, each question whole,
+// numbered, in the text color, with, muted, as the review banner shows it,
+// the answer the user gave at its right, as the question tool returns it,
+// or ui.NotAnswered, once dismissed and for a question left unanswered, the
+// answers in a column.
 func TestToolBox_QuestionShowsAnswers(t *testing.T) {
 	input := `{"questions":[` +
 		`{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite"},{"label":"In memory"}]},` +
@@ -415,17 +417,20 @@ func TestToolBox_QuestionShowsAnswers(t *testing.T) {
 
 	// Each question is numbered, with an answer line under it, which a
 	// question with no answer fills with ui.NotAnswered.
-	unanswered := "[1] Which database should the cache use?\n" + QuestionAnswerIndent + ui.NotAnswered + "\n[2] Which checks should run?\n" + QuestionAnswerIndent + ui.NotAnswered
+	// Once it ends, each question shows whole, its answer at its right, in a
+	// column after the longest question.
+	q1, q2 := "[1] Which database should the cache use?  ", "[2] Which checks should run?"+strings.Repeat(" ", 14)
+	waiting := "[1] Which database should the cache use?\n" + QuestionAnswerIndent + ui.NotAnswered + "\n[2] Which checks should run?\n" + QuestionAnswerIndent + ui.NotAnswered
 	tests := map[string]struct {
 		state                         message.ToolState
 		wantHeader, wantLines, status string
 		wantMuted                     []bool
 	}{
-		"waiting":   {message.ToolStateRunning{Input: json.RawMessage(input)}, "Question", unanswered, QuestionWaiting, []bool{false, true, false, true}},
-		"answered":  {message.ToolStateCompleted{Input: json.RawMessage(input), Output: out.Text, Metadata: stored}, "Question", "[1] Which database should the cache use?\n" + QuestionAnswerIndent + "SQLite\n[2] Which checks should run?\n" + QuestionAnswerIndent + "vet, \"and lint\"", "", []bool{true, false, true, false}},
-		"dismissed": {message.ToolStateError{Input: json.RawMessage(input), Error: dismissed}, "Question", unanswered, "[dismissed]", []bool{true, true, true, true}},
+		"waiting":   {message.ToolStateRunning{Input: json.RawMessage(input)}, "Question", waiting, QuestionWaiting, []bool{false, true, false, true}},
+		"answered":  {message.ToolStateCompleted{Input: json.RawMessage(input), Output: out.Text, Metadata: stored}, "Question", q1 + "SQLite\n" + q2 + "vet, and lint", "", []bool{false, true, false, true}},
+		"dismissed": {message.ToolStateError{Input: json.RawMessage(input), Error: dismissed}, "Question", q1 + ui.NotAnswered + "\n" + q2 + ui.NotAnswered, "[dismissed]", []bool{false, true, false, true}},
 		"one left unanswered": {message.ToolStateCompleted{Input: json.RawMessage(input), Output: "answered", Metadata: map[string]any{"answers": []agent.Answer{{Options: []string{"SQLite"}}, {}}}},
-			"Question", "[1] Which database should the cache use?\n" + QuestionAnswerIndent + "SQLite\n[2] Which checks should run?\n" + QuestionAnswerIndent + ui.NotAnswered, "", []bool{true, false, true, true}},
+			"Question", q1 + "SQLite\n" + q2 + ui.NotAnswered, "", []bool{false, true, false, true}},
 	}
 	muted := ui.DefaultTheme().TextMuted
 	for name, tt := range tests {

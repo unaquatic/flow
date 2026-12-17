@@ -6,8 +6,8 @@
 |  [1] SQLite (Recommended)  Reuse the app database                      |
 |  [2] In memory             Fast, but lost on restart                   |
 |  [3] Type your own answer                                              |
-|  [*] Next                                                              |
 |                                                                        |
+|  [-] Next                                                              |
 |                                                                        |
 |                                                                        |
 |                                                                        |
@@ -19,8 +19,8 @@
 |  CCC CCCCCC CCCCCCCCCCCCC  CCCCC CCC CCC CCCCCCCC                      |
 |  AAA AA AAAAAA             BBBBB BBB BBBB BB BBBBBBB                   |
 |  AAA AAAA AAAA AAA AAAAAA                                              |
-|  AAA AAAA                                                              |
 |                                                                        |
+|  AAA AAAA                                                              |
 |                                                                        |
 |                                                                        |
 |                                                                        |

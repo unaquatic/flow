@@ -32,6 +32,7 @@ import (
 	"github.com/unaquatic/flow/extension/tools/internal/builtin"
 	"github.com/unaquatic/flow/internal/shell"
 	"github.com/unaquatic/flow/terminal/ui"
+	"github.com/unaquatic/fluid/textbuf"
 )
 
 // Extension describes how the calls of flow's built-in tools show. It
@@ -101,16 +102,19 @@ const QuestionAnswerIndent = "    "
 
 // QuestionView returns how a question call shows: expanded whatever Ctrl+O
 // says, its header the label "Question" alone, as the indicator names the
-// call while it waits, and under it each question a line, numbered as
-// "[1]", muted once the call ends, and always an answer line below it,
-// lined up with the question's text by QuestionAnswerIndent: what the user
-// picked and typed, as agent.Answer.String gives it, such as
-// `go vet, "gofmt"`, or, muted, ui.NotAnswered for a question with no
-// answer, as while the call waits, once it is dismissed, or when the user
-// left it unanswered. The lines stand for its output. While it waits, its
-// status is QuestionWaiting. A dismissed call shows them under the status
-// "[dismissed]", and a call that failed otherwise why it failed. Input that
-// holds no valid questions shows as the box shows any call's.
+// call while it waits, and under it a line for each question, numbered as
+// "[1]". While the call waits, each line is the question, with an answer
+// line below it, ui.NotAnswered, muted, lined up with the question's text
+// by QuestionAnswerIndent, and its status is QuestionWaiting. Once it ends,
+// the lines are as AnswerLines gives them: each question itself, in the
+// text color, with its answer at its right, muted, as the review banner
+// shows it, as agent.Answer.String gives it, such as "go vet, gofmt", or
+// ui.NotAnswered for a question with no answer, as once it is dismissed or
+// when the user left it unanswered, the answers lined up in a column. The
+// lines stand for its output. A dismissed
+// call shows them under the status "[dismissed]", and a call that failed
+// otherwise why it failed. Input that holds no valid questions shows as the
+// box shows any call's.
 func QuestionView(call message.ToolPart) ui.ToolView {
 	view := ui.ToolView{Label: "Question", Unnoted: []string{"questions"}, BodyLang: "text"}
 	v, ok := ui.DecodeToolArgs(call.Input())["questions"]
@@ -135,17 +139,46 @@ func QuestionView(call message.ToolPart) ui.ToolView {
 		status, _ := ui.ErrorStatus(state.Error)
 		view.OutputInBody = status == "["+builtin.DismissedNote+"]"
 	}
-	// The questions stand out while they wait, and the answers once given.
-	ended := !Waiting(call)
-	for i, q := range qs {
-		view.Lines = append(view.Lines, ui.ToolLine{Text: fmt.Sprintf("[%d] %s", i+1, q.Question), Muted: ended})
-		answer := ui.ToolLine{Text: QuestionAnswerIndent + ui.NotAnswered, Muted: true}
-		if i < len(answers) && !answers[i].Unanswered() {
-			answer = ui.ToolLine{Text: QuestionAnswerIndent + answers[i].String()}
+	// The questions stand out while they wait.
+	if Waiting(call) {
+		for i, q := range qs {
+			view.Lines = append(view.Lines,
+				ui.ToolLine{Text: fmt.Sprintf("[%d] %s", i+1, q.Question)},
+				ui.ToolLine{Text: QuestionAnswerIndent + ui.NotAnswered, Muted: true},
+			)
 		}
-		view.Lines = append(view.Lines, answer)
+		return view
 	}
+	view.Lines = AnswerLines(qs, answers)
 	return view
+}
+
+// AnswerNameGap is the space between the longest question of AnswerLines
+// and the column of answers, as between a banner's names and descriptions.
+const AnswerNameGap = 2
+
+// AnswerLines returns a line for each of qs, as the review banner lists
+// them: the question itself, numbered as "[1]", on one line, its runs of
+// spaces joined into one, in the text color, as the banner's names are, and
+// at its right, in a column after the longest question, muted, as the
+// banner's descriptions are, its answer among answers, as
+// agent.Answer.String gives it, or ui.NotAnswered when it has none.
+func AnswerLines(qs []agent.Question, answers []agent.Answer) []ui.ToolLine {
+	names := make([]string, len(qs))
+	width := 0
+	for i, q := range qs {
+		names[i] = fmt.Sprintf("[%d] %s", i+1, strings.Join(strings.Fields(q.Question), " "))
+		width = max(width, textbuf.StringWidth(names[i]))
+	}
+	lines := make([]ui.ToolLine, len(qs))
+	for i, name := range names {
+		pad := strings.Repeat(" ", width-textbuf.StringWidth(name)+AnswerNameGap)
+		lines[i] = ui.ToolLine{Text: name + pad, Detail: ui.NotAnswered, DetailMuted: true}
+		if i < len(answers) && !answers[i].Unanswered() {
+			lines[i].Detail = answers[i].String()
+		}
+	}
+	return lines
 }
 
 // Waiting reports whether call has not ended: its input streams, or it

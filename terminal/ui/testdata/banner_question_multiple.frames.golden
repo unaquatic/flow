@@ -8,8 +8,8 @@
 |  [ ] go test                                                           |
 |  [✓] staticcheck           Extra lints                                 |
 |  [ ] Type your own answer                                              |
-|  [*] Next                                                              |
 |                                                                        |
+|  [-] Next                                                              |
 |                                                                        |
 |                                                                        |
 === fg ===
@@ -22,8 +22,8 @@
 |  A A AA AAAA                                                           |
 |  CCC CCCCCCCCCCC           CCCCC CCCCC                                 |
 |  A A AAAA AAAA AAA AAAAAA                                              |
-|  AAA AAAA                                                              |
 |                                                                        |
+|  AAA AAAA                                                              |
 |                                                                        |
 |                                                                        |
 === bg ===

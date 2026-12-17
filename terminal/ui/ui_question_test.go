@@ -17,9 +17,9 @@ func press(ui *UI, name input.KeyName) {
 // several, ←/→ move between pages, keeping what was answered; enter on the
 // row that types an answer focuses the input under the rows, which then
 // takes the arrows, enter there gives the focus back with what was typed,
-// and esc without the edit; enter on Next shows the review page, where a
-// digit shows the question it numbers; and esc dismisses the questions,
-// which puts the draft back.
+// and esc without the edit; enter on Next shows the review page, where ↑/↓
+// never leave Submit, and a digit shows the question it numbers; and esc
+// dismisses the questions, which puts the draft back.
 func TestQuestionKeys(t *testing.T) {
 	ui := newInputTestUI(t)
 	s := ui.service
@@ -48,7 +48,7 @@ func TestQuestionKeys(t *testing.T) {
 		press(ui, input.KeyDown)
 	}
 	press(ui, input.KeyEnter)
-	if !s.QuestionTyping() || !ui.inputContentRow.Visible() || ui.bannerMenu.ItemCount() != 5 {
+	if !s.QuestionTyping() || !ui.inputContentRow.Visible() || ui.bannerMenu.ItemCount() != 6 {
 		t.Fatal("enter on the row that types an answer did not focus the input under the rows")
 	}
 	// The focused input takes the arrows; the rows stay as they were.
@@ -73,8 +73,15 @@ func TestQuestionKeys(t *testing.T) {
 	// question it numbers.
 	press(ui, input.KeyDown)
 	press(ui, input.KeyEnter)
-	if !f.Reviewing() || ui.bannerMenu.SelectedIndex() != 2 {
+	if !f.Reviewing() || ui.bannerMenu.SelectedIndex() != 3 {
 		t.Fatalf("enter on Next: page %d, row %d; want the review page, Submit selected", f.Index, ui.bannerMenu.SelectedIndex())
+	}
+	// ↑/↓ never leave Submit, the only row the review page lets them select.
+	press(ui, input.KeyUp)
+	press(ui, input.KeyDown)
+	press(ui, input.KeyUp)
+	if ui.bannerMenu.SelectedIndex() != 3 {
+		t.Errorf("↑/↓ on the review page moved to row %d, want Submit, 3", ui.bannerMenu.SelectedIndex())
 	}
 	press(ui, "1")
 	if f.Index != 0 || ui.bannerMenu.SelectedIndex() != 1 {

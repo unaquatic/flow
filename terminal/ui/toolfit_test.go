@@ -3,6 +3,7 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -246,6 +247,32 @@ func TestKeepRows(t *testing.T) {
 		if got, cut := KeepRows(tt.text, tt.n, tt.w); got != tt.want || cut != tt.cut {
 			t.Errorf("KeepRows(%q, %d, %d) = %q, %v; want %q, %v", tt.text, tt.n, tt.w, got, cut, tt.want, tt.cut)
 		}
+	}
+}
+
+// TestKeepLineRows checks that lines are cut to their first rows, each
+// counted whole, its Detail after its Text, and that a line cut keeps what
+// fits of its Text, and then of its Detail.
+func TestKeepLineRows(t *testing.T) {
+	lines := []ToolLine{{Text: "[1] a  ", Detail: "yes"}, {Text: "[2] b  ", Detail: "a long answer"}}
+	if rows := LineRows(lines, 10); rows != 3 {
+		t.Errorf("LineRows = %d, want 3: a row, and two for the line whose detail wraps", rows)
+	}
+	for _, tt := range []struct {
+		n    int
+		want []ToolLine
+		cut  bool
+	}{
+		{3, lines, false},
+		{2, []ToolLine{lines[0], {Text: "[2] b  ", Detail: "a l"}}, true},
+		{1, []ToolLine{lines[0]}, true},
+	} {
+		if got, cut := KeepLineRows(lines, tt.n, 10); !slices.Equal(got, tt.want) || cut != tt.cut {
+			t.Errorf("KeepLineRows(%d) = %+v, %v; want %+v, %v", tt.n, got, cut, tt.want, tt.cut)
+		}
+	}
+	if got, _ := KeepLineRows([]ToolLine{{Text: "abcdefghijkl", Detail: "x"}}, 1, 10); !slices.Equal(got, []ToolLine{{Text: "abcdefghij"}}) {
+		t.Errorf("a line cut within its Text = %+v, want the Text cut and no Detail", got)
 	}
 }
 

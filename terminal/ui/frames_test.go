@@ -542,24 +542,25 @@ func TestTranscriptFrames(t *testing.T) {
 			clickTool(ui, "a1", 1)
 		}},
 		// A question call shows expanded, as a todo call does: while it
-		// waits, its questions in the text color under the headers they
-		// name, and the status that it waits for the answer.
+		// waits, its questions numbered, each with [no answer] under it,
+		// and the status that it waits for the answer.
 		{name: "agent_tool_question_waiting", h: 10, add: func(ui *UI) {
 			questionTurn(ui, func(in json.RawMessage) message.ToolState {
 				return message.ToolStateRunning{Input: in}
 			})
 		}},
-		// Once answered, the questions are muted, and the answers stand out
-		// under them, a typed answer quoted.
-		{name: "agent_tool_question_answered", h: 12, add: func(ui *UI) {
+		// Once answered, each question shows whole, with its answer at its
+		// right, in a column, a typed answer quoted.
+		{name: "agent_tool_question_answered", w: 72, h: 8, add: func(ui *UI) {
 			questionTurn(ui, func(in json.RawMessage) message.ToolState {
 				return message.ToolStateCompleted{Input: in, Output: "The user answered your questions.", Metadata: map[string]any{
 					"answers": []agent.Answer{{Options: []string{"SQLite (Recommended)"}}, {Options: []string{"go vet", "staticcheck"}, Text: "also gofmt"}},
 				}}
 			})
 		}},
-		// A dismissed call shows its questions muted, under [dismissed].
-		{name: "agent_tool_question_dismissed", h: 10, add: func(ui *UI) {
+		// A dismissed call shows each question with [no answer] at its
+		// right, under [dismissed].
+		{name: "agent_tool_question_dismissed", w: 72, h: 8, add: func(ui *UI) {
 			questionTurn(ui, func(in json.RawMessage) message.ToolState {
 				return message.ToolStateError{Input: in, Error: agent.FailedToolRun("The user dismissed the questions.", "dismissed").Text}
 			})

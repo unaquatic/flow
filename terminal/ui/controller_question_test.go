@@ -89,7 +89,8 @@ func descriptions(show EventBannerShow) []string {
 // options of one that takes one numbered, those of one that takes several
 // checked as enter or space checks them, the typed answer one of them, at
 // the right of the custom row, and Next last; that the review page then
-// lists each answer, with no text above them, and Submit last;
+// lists each question whole with its answer, with no text above them, and
+// Submit last;
 // and that Submit sends the answers to the run, which takes the banner down
 // and puts the draft back.
 func TestQuestion_AnsweredInTheBanner(t *testing.T) {
@@ -100,8 +101,8 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 	}
 	first := bannerOf(t, opened)
 	if first.Title != "Cache DB [1/2]" || first.Text != "Which database should the cache use?" || first.Input ||
-		!slices.Equal(bannerNames(first), []string{"[1] SQLite", "[2] In memory", "[3] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) ||
-		!slices.Equal(descriptions(first), []string{"Reuse the app database", "", "", ""}) {
+		!slices.Equal(bannerNames(first), []string{"[1] SQLite", "[2] In memory", "[3] " + CustomAnswerLabel, "", ActionMark + " " + NextLabel}) ||
+		!slices.Equal(descriptions(first), []string{"Reuse the app database", "", "", "", ""}) {
 		t.Fatalf("first banner = %v %v, want the first question and its options, numbered, each with what it means at its right, then Next", bannerNames(first), descriptions(first))
 	}
 	if !slices.Contains(first.Hints(), HintChoose) || !slices.Contains(first.Hints(), HintQuestion) || !slices.Contains(first.Hints(), HintDismiss) {
@@ -109,7 +110,7 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 	}
 
 	second := bannerOf(t, q.s.HandleBannerSelect(QuestionRow(0)))
-	if second.Title != "Checks [2/2]" || !slices.Equal(bannerNames(second), []string{"[ ] vet", "[ ] test", "[ ] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) {
+	if second.Title != "Checks [2/2]" || !slices.Equal(bannerNames(second), []string{"[ ] vet", "[ ] test", "[ ] " + CustomAnswerLabel, "", ActionMark + " " + NextLabel}) {
 		t.Fatalf("second banner = %+v, want the second question, unchecked, then Next", second)
 	}
 	toggled := bannerOf(t, q.s.ChooseQuestionRow(QuestionRow(1)))
@@ -117,7 +118,7 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 		t.Errorf("after enter on test: %v, selected %d; want test checked and selected", bannerNames(toggled), toggled.SelectedIdx)
 	}
 	typing := bannerOf(t, q.s.ChooseQuestionRow(CustomRow))
-	if !typing.Input || len(typing.Items) != 4 || typing.SelectedIdx != 2 || !q.s.QuestionTyping() {
+	if !typing.Input || len(typing.Items) != 5 || typing.SelectedIdx != 2 || !q.s.QuestionTyping() {
 		t.Fatalf("custom row: %+v, want the input focused under the rows, the custom row selected", typing)
 	}
 	if got := q.s.InputHint(time.Now()); got != QuestionPlaceholder {
@@ -129,9 +130,14 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 	}
 
 	review := bannerOf(t, q.s.ChooseQuestionRow(NextRow))
-	if review.Title != ReviewTitle || review.Text != "" || !slices.Equal(bannerNames(review), []string{"[1] Cache DB", "[2] Checks", ActionMark + " " + SubmitLabel}) ||
-		!slices.Equal(descriptions(review), []string{"SQLite", `test, "and lint"`, ""}) || review.SelectedIdx != 2 {
+	if review.Title != ReviewTitle || review.Text != "" || !slices.Equal(bannerNames(review), []string{"[1] Which database should the cache use?", "[2] Which checks should run?", "", ActionMark + " " + SubmitLabel}) ||
+		!slices.Equal(descriptions(review), []string{"SQLite", "test, and lint", "", ""}) || review.SelectedIdx != 3 {
 		t.Fatalf("review page = %+v, want each answer, then Submit selected", review)
+	}
+	// Submit alone takes the selection.
+	if !review.Items[0].Disabled || !review.Items[1].Disabled || !review.Items[2].Disabled || review.Items[3].Disabled ||
+		!slices.Equal(review.Hints(), []KeyHint{HintDismiss, HintSubmit, HintQuestion}) {
+		t.Errorf("review rows %+v, keys %v; want the questions' rows and the gap disabled, Submit not, and no key to move", review.Items, review.Hints())
 	}
 	closed := q.s.HandleBannerSelect(SubmitRow)
 	if q.s.state.Question != nil || q.s.state.Banner != NoBanner {
@@ -159,7 +165,7 @@ func TestQuestion_SubmitLeavesUnanswered(t *testing.T) {
 	q.s.ChooseQuestionRow(NextRow)
 	q.s.ToggleQuestionRow(QuestionRow(0))
 	review := bannerOf(t, q.s.ChooseQuestionRow(NextRow))
-	if review.Title != ReviewTitle || review.SelectedIdx != 2 || review.Items[0].Description != NotAnswered {
+	if review.Title != ReviewTitle || review.SelectedIdx != 3 || review.Items[0].Description != NotAnswered {
 		t.Fatalf("Next on the last question: %v %v, selected %d; want the review page, Submit selected", bannerNames(review), descriptions(review), review.SelectedIdx)
 	}
 	q.s.HandleBannerSelect(SubmitRow)
@@ -261,11 +267,11 @@ func TestQuestionForm_Moves(t *testing.T) {
 	}
 	name := bannerOf(t, s.MoveQuestion(1))
 	if name.Title != "Name [2/3]" || name.Input || s.QuestionTyping() ||
-		!slices.Equal(bannerNames(name), []string{"[1] " + CustomAnswerLabel, ActionMark + " " + NextLabel}) {
+		!slices.Equal(bannerNames(name), []string{"[1] " + CustomAnswerLabel, "", ActionMark + " " + NextLabel}) {
 		t.Fatalf("question with no options: %+v, want its rows holding the focus", name)
 	}
 	focused := bannerOf(t, s.ChooseQuestionRow(CustomRow))
-	if !focused.Input || !s.QuestionTyping() || len(focused.Items) != 2 ||
+	if !focused.Input || !s.QuestionTyping() || len(focused.Items) != 3 ||
 		!slices.Equal(focused.Hints(), []KeyHint{HintCancel, HintDone}) {
 		t.Fatalf("enter on the custom row: %+v, want the input focused under the rows, with its keys", focused)
 	}
@@ -292,7 +298,7 @@ func TestQuestionForm_Moves(t *testing.T) {
 	s.MoveQuestion(1)
 	s.MoveQuestion(1)
 	review := bannerOf(t, s.MoveQuestion(1))
-	if review.Title != ReviewTitle || !slices.Equal(descriptions(review), []string{NotAnswered, `"calc"`, "Here", ""}) || review.SelectedIdx != 3 {
+	if review.Title != ReviewTitle || !slices.Equal(descriptions(review), []string{NotAnswered, "calc", "Here", "", ""}) || review.SelectedIdx != 4 {
 		t.Fatalf("review page = %v %v, selected %d; want the first question unanswered, and Submit selected", bannerNames(review), descriptions(review), review.SelectedIdx)
 	}
 	if out := s.MoveQuestion(1); out != nil {
@@ -301,7 +307,7 @@ func TestQuestionForm_Moves(t *testing.T) {
 	if which := bannerOf(t, s.PickQuestionNumber(1)); which.Title != "Which [1/3]" {
 		t.Fatalf("1 on the review page: %+v, want the first question", which)
 	}
-	if done := bannerOf(t, s.PickQuestionNumber(2)); done.Title != ReviewTitle || done.SelectedIdx != 3 || done.Items[0].Description != "B" {
+	if done := bannerOf(t, s.PickQuestionNumber(2)); done.Title != ReviewTitle || done.SelectedIdx != 4 || done.Items[0].Description != "B" {
 		t.Errorf("2 on the first question: %+v, want B picked and the review page, Submit selected", done)
 	}
 	if again := bannerOf(t, s.PickQuestionNumber(2)); again.Title != "Name [2/3]" || again.SelectedIdx != 0 {

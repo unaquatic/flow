@@ -1,26 +1,26 @@
 === text ===
-|■ Review [↑/↓ move] [enter choose] [←/→ page] [esc dismiss]             |
+|■ Review [enter submit] [←/→ page] [esc dismiss]                        |
 |                                                                        |
-|  [1] Cache DB  SQLite (Recommended)                                    |
-|  [2] Checks    go vet, staticcheck                                     |
-|  [*] Submit                                                            |
+|  [1] Which database should the cache use?    SQLite (Recommended)      |
+|  [2] Which checks should run before commit?  go vet, staticcheck       |
 |                                                                        |
+|  [-] Submit                                                            |
 |                                                                        |
 === fg ===
-|A AAAAAA BBBB BBBBB BBBBBB BBBBBBB BBBB BBBBB BBBB BBBBBBBB             |
+|A AAAAAA BBBBBB BBBBBBB BBBB BBBBB BBBB BBBBBBBB                        |
 |                                                                        |
-|  AAA AAAAA AA  BBBBBB BBBBBBBBBBBBB                                    |
-|  AAA AAAAAA    BB BBBB BBBBBBBBBBB                                     |
+|  AAA AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA    BBBBBB BBBBBBBBBBBBB      |
+|  AAA AAAAA AAAAAA AAAAAA AAA AAAAAA AAAAAAA  BB BBBB BBBBBBBBBBB       |
+|                                                                        |
 |  CCC CCCCCC                                                            |
-|                                                                        |
 |                                                                        |
 === bg ===
 |                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |
-|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
 |                                                                        |
+|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
 |                                                                        |
 === legend ===
 A #e6e6e6

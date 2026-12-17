@@ -41,7 +41,7 @@ const (
 	SubmitLabel = "Submit"
 	// ActionMark leads the rows that act rather than answer, NextRow and
 	// SubmitRow, where an option shows its number or its check box.
-	ActionMark = "[*]"
+	ActionMark = "[-]"
 	// ReviewTitle heads the review page.
 	ReviewTitle = "Review"
 	// NotAnswered stands for the answer of a question that has none, on the
@@ -55,12 +55,14 @@ const QuestionPlaceholder = "Type your answer"
 
 // The keys the banner of a question names, beside HintMove: enter chooses
 // the row selected, and space checks an option of a question that takes
-// several; the arrows move between the pages; and esc dismisses the
-// questions. While the input holds the focus, enter takes what it holds as
-// the answer and gives the focus back to the rows, and esc gives it back
-// without the edit, as HintCancel names it.
+// several; on the review page, enter submits the answers; the arrows move
+// between the pages; and esc dismisses the questions. While the input holds
+// the focus, enter takes what it holds as the answer and gives the focus
+// back to the rows, and esc gives it back without the edit, as HintCancel
+// names it.
 var (
 	HintChoose   = KeyHint{Key: "enter", Action: "choose"}
+	HintSubmit   = KeyHint{Key: "enter", Action: "submit"}
 	HintToggle   = KeyHint{Key: "space", Action: "toggle"}
 	HintDone     = KeyHint{Key: "enter", Action: "done"}
 	HintQuestion = KeyHint{Key: "←/→", Action: "page"}
@@ -239,8 +241,9 @@ func (s *Service) QuestionShown() []UIEvent {
 // under it, and then its options, numbered as "[1]" for a question that
 // takes one, and checked or not, as CheckMark marks them, for one that takes
 // several, each with what it means at its right, then CustomRow, with the
-// text typed so far at its right, and last NextRow. While the input holds
-// the focus, it shows under the rows, holding that text.
+// text typed so far at its right, and last NextRow, a GapRow above it.
+// While the input holds the focus, it shows under the rows, holding that
+// text.
 func QuestionPage(f *QuestionForm) EventBannerShow {
 	q, n := f.Question(), len(f.Request.Questions)
 	title := cmp.Or(q.Header, "Question")
@@ -266,6 +269,7 @@ func QuestionPage(f *QuestionForm) EventBannerShow {
 	}
 	ev.Items = append(ev.Items,
 		widget.SelectItem{Name: mark(len(q.Options), text != "") + " " + CustomAnswerLabel, Description: text, Value: CustomRow},
+		GapRow(),
 		widget.SelectItem{Name: ActionMark + " " + NextLabel, Value: NextRow},
 	)
 	ev.SelectedIdx = slices.IndexFunc(ev.Items, func(item widget.SelectItem) bool { return item.Value == f.Row })
@@ -280,10 +284,19 @@ func QuestionPage(f *QuestionForm) EventBannerShow {
 	return ev
 }
 
+// GapRow returns the blank row above NextRow and SubmitRow, which parts them
+// from the rows that answer: a disabled row, which ↑/↓ pass over.
+func GapRow() widget.SelectItem { return widget.SelectItem{Disabled: true} }
+
 // ReviewPage returns the banner of the review page of f: ReviewTitle, then
-// a row for each question, numbered as "[1]", named by its header, with its
-// answer at its right, as agent.Answer.String gives it, or NotAnswered, and
-// last SubmitRow.
+// a row for each question, numbered as "[1]", the question itself on one
+// line, its runs of spaces joined into one, as the transcript lists a
+// finished call's, with its answer at its right, in a column after the
+// longest question, as agent.Answer.String gives it, or NotAnswered, and
+// last SubmitRow, a GapRow above it, which alone takes the selection: the
+// questions' rows are disabled, so that ↑/↓ never leave Submit. The arrows
+// that move between the pages, and a question's number, show a question
+// again.
 func ReviewPage(f *QuestionForm) EventBannerShow {
 	ev := EventBannerShow{Title: ReviewTitle}
 	for i, q := range f.Request.Questions {
@@ -291,12 +304,12 @@ func ReviewPage(f *QuestionForm) EventBannerShow {
 		if f.Answers[i].Unanswered() {
 			answer = NotAnswered
 		}
-		name := fmt.Sprintf("[%d] %s", i+1, cmp.Or(q.Header, fmt.Sprintf("Question %d", i+1)))
-		ev.Items = append(ev.Items, widget.SelectItem{Name: name, Description: answer, Value: ReviewRow(i)})
+		name := fmt.Sprintf("[%d] %s", i+1, strings.Join(strings.Fields(q.Question), " "))
+		ev.Items = append(ev.Items, widget.SelectItem{Name: name, Description: answer, Value: ReviewRow(i), Disabled: true})
 	}
-	ev.Items = append(ev.Items, widget.SelectItem{Name: ActionMark + " " + SubmitLabel, Value: SubmitRow})
-	ev.SelectedIdx = slices.IndexFunc(ev.Items, func(item widget.SelectItem) bool { return item.Value == f.Row })
-	ev.Keys = []KeyHint{HintDismiss, HintMove, HintChoose, HintQuestion}
+	ev.Items = append(ev.Items, GapRow(), widget.SelectItem{Name: ActionMark + " " + SubmitLabel, Value: SubmitRow})
+	ev.SelectedIdx = len(ev.Items) - 1
+	ev.Keys = []KeyHint{HintDismiss, HintSubmit, HintQuestion}
 	return ev
 }
 
