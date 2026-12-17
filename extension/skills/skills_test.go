@@ -150,19 +150,14 @@ func TestParseCommand(t *testing.T) {
 }
 
 // TestListing checks that skills are listed in a skill_instructions tag, as
-// the standard writes them, escaped, for the tool that reads files, without
-// those only a prompt invokes, and that nothing is listed when no tool could
-// read them.
+// the standard writes them, escaped, without those only a prompt invokes,
+// and that nothing is listed when no tool could read them.
 func TestListing(t *testing.T) {
 	skills := []Skill{
 		{Name: "review", Description: "Review <code> & tests.", Path: "/home/u/.agents/skills/review/SKILL.md"},
 		{Name: "secret", Description: "Only on demand.", Path: "/s/SKILL.md", DisableModelInvocation: true},
 	}
 	want := `<skill_instructions>
-The following skills provide specialized instructions for specific tasks.
-Use the read tool to load a skill's file when the task matches its description.
-When a skill file references a relative path, resolve it against the skill directory (the folder that holds SKILL.md) and use that absolute path in tool commands.
-
 <available_skills>
   <skill>
     <name>review</name>
@@ -182,8 +177,8 @@ When a skill file references a relative path, resolve it against the skill direc
 	}
 }
 
-// TestListingTool checks that the model is told to read skills with read,
-// or else bash, and with nothing else.
+// TestListingTool checks that skills are read with read, or else bash, and
+// with nothing else.
 func TestListingTool(t *testing.T) {
 	defs := func(names ...string) []agent.ToolDefinition {
 		var out []agent.ToolDefinition
