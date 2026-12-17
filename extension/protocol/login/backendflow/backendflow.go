@@ -1,7 +1,8 @@
 // Package backendflow logs in to the provider ProviderID names with its
-// browser and device sign-in, and says where the requests that its tokens
-// authorize go: Responses requests, which package responses sends, to the
-// provider's backend at BaseURL rather than its platform API.
+// browser and device sign-in, reads the subscription usage of the accounts
+// it signs in to, and says where the requests that its tokens authorize go:
+// Responses requests, which package responses sends, to the provider's
+// backend at BaseURL rather than its platform API.
 package backendflow
 
 import (
@@ -42,7 +43,8 @@ var userAgent = product.Name + "/" + product.Version()
 // deviceLoginTimeout bounds how long a device login waits for approval.
 const deviceLoginTimeout = 15 * time.Minute
 
-// OAuth implements agent.LoginFlow for the provider's sign-in.
+// OAuth implements agent.LoginFlow for the provider's sign-in, and
+// agent.UsageFlow for the subscription usage of its accounts.
 type OAuth struct {
 	// ClientID identifies the OAuth client.
 	ClientID string
@@ -52,6 +54,9 @@ type OAuth struct {
 	Scopes []string
 	// CallbackPort is the local port of the browser redirect.
 	CallbackPort int
+	// UsageURL is the endpoint that reports an account's subscription
+	// usage.
+	UsageURL string
 	// Client sends OAuth requests. Nil means http.DefaultClient.
 	Client *http.Client
 }
@@ -63,6 +68,7 @@ func NewOAuth() *OAuth {
 		Issuer:       issuer,
 		Scopes:       strings.Fields(oauthScopes),
 		CallbackPort: callbackPort,
+		UsageURL:     UsageURL,
 	}
 }
 

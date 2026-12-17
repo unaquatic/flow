@@ -1,30 +1,44 @@
 === text ===
-|■ Usage                                         |
-|  Model        model-a high                     |
-|  Context      300K / 400K 75%                  |
-|  Input        120K                             |
-|  Output       8.4K                             |
-|  Cache read   310K                             |
-|  Cache write  2.0K                             |
-|  Cost         $0.42                            |
-|  Worked       3m 12s                           |
-|                                                |
-|                                                |
-|                                                |
+|■ Usage                                                                 |
+|  Provider A [pro]                                                      |
+|  Current session            ████████░░  76%  resets in 2h 13m          |
+|  Current week (all models)  ██░░░░░░░░  19%  resets in 4d 06h          |
+|  Current week (Model X)     ██████████  96%  resets in 3m              |
+|  Current week (Model Y)     ░░░░░░░░░░   0%                            |
+|  Extra usage                Not enabled                                |
+|                                                                        |
+|  Provider B [plus]                                                     |
+|  5h      █░░░░░░░░░   6%  resets in 3h 40m                             |
+|  Weekly  ██░░░░░░░░  24%  resets in 5d 02h                             |
+|                                                                        |
+|  Provider C                                                            |
+|  provider-c response error (429): Slow down                            |
+|                                                                        |
+|  Provider D [team]                                                     |
+|  No limits reported                                                    |
+|                                                                        |
 === fg ===
-|A AAAAA                                         |
-|  BBBBB        AAAAAAA AAAA                     |
-|  BBBBBBB      CCCC C CCCC CCC                  |
-|  BBBBB        AAAA                             |
-|  BBBBBB       AAAA                             |
-|  BBBBB BBBB   AAAA                             |
-|  BBBBB BBBBB  AAAA                             |
-|  BBBB         AAAAA                            |
-|  BBBBBB       AA AAA                           |
-|                                                |
-|                                                |
-|                                                |
+|A AAAAA                                                                 |
+|  AAAAAAAA A BBBBB                                                      |
+|  BBBBBBB BBBBBBB            CCCCCCCCDD  CCC  BBBBBB BB BB BBB          |
+|  BBBBBBB BBBB BBBB BBBBBBB  BBDDDDDDDD  AAA  BBBBBB BB BB BBB          |
+|  BBBBBBB BBBB BBBBBB BB     EEEEEEEEEE  EEE  BBBBBB BB BB              |
+|  BBBBBBB BBBB BBBBBB BB     DDDDDDDDDD   AA                            |
+|  BBBBB BBBBB                BBB BBBBBBB                                |
+|                                                                        |
+|  AAAAAAAA A BBBBBB                                                     |
+|  BB      BDDDDDDDDD   AA  BBBBBB BB BB BBB                             |
+|  BBBBBB  BBDDDDDDDD  AAA  BBBBBB BB BB BBB                             |
+|                                                                        |
+|  AAAAAAAA A                                                            |
+|  EEEEEEEEEE EEEEEEEE EEEEE EEEEEE EEEE EEEE                            |
+|                                                                        |
+|  AAAAAAAA A BBBBBB                                                     |
+|  BB BBBBBB BBBBBBBB                                                    |
+|                                                                        |
 === legend ===
 A #e6e6e6
 B #8a8a8a
 C #eb7513
+D #5e6063
+E #ff7c78

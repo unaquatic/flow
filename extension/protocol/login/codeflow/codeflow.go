@@ -1,7 +1,7 @@
 // Package codeflow logs in to the provider ProviderID names with its
-// sign-in, whose browser login ends with a code the user pastes. The
-// requests that its tokens authorize are Messages requests, which package
-// messages sends.
+// sign-in, whose browser login ends with a code the user pastes, and reads
+// the subscription usage of the accounts it signs in to. The requests that
+// its tokens authorize are Messages requests, which package messages sends.
 package codeflow
 
 import (
@@ -35,7 +35,8 @@ const (
 	userAgent   = "axios/1.13.6"
 )
 
-// OAuth implements agent.LoginFlow for the provider's sign-in.
+// OAuth implements agent.LoginFlow for the provider's sign-in, and
+// agent.UsageFlow for the subscription usage of its accounts.
 type OAuth struct {
 	// ClientID identifies the OAuth client.
 	ClientID string
@@ -45,6 +46,9 @@ type OAuth struct {
 	TokenURL string
 	// DeviceURL is the device authorization endpoint.
 	DeviceURL string
+	// UsageURL is the endpoint that reports an account's subscription
+	// usage.
+	UsageURL string
 	// Scopes contains requested OAuth scopes.
 	Scopes []string
 	// Client sends OAuth requests. Nil means http.DefaultClient.
@@ -60,6 +64,7 @@ func NewOAuth() *OAuth {
 		AuthURL:   authURL,
 		TokenURL:  tokenURL,
 		DeviceURL: deviceURL,
+		UsageURL:  UsageURL,
 		Scopes:    strings.Fields(scopes),
 	}
 }

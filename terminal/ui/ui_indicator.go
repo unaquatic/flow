@@ -12,12 +12,13 @@ const IndicatorTick = time.Second
 
 // ShowIndicator displays IndicatorText of e between the transcript and the
 // input, with e's detail right under it, and while it shows the time of a
-// run in progress, blinks the markers.
+// run in progress, or a loading, blinks the markers.
 func (ui *UI) ShowIndicator(e EventIndicatorShow) {
 	if e.Working {
 		e.Text = ui.WorkingText(e.Elapsed)
 	}
 	ui.indicatorError = e.Error
+	ui.indicatorLoading = e.Loading
 	ui.indicatorLabel.SetStyledContent(IndicatorText(e, ui.ErrorFg()))
 	ui.ShowIndicatorDetail(e)
 	ui.indicatorBox.SetGone(false)
@@ -58,9 +59,9 @@ func (ui *UI) ErrorFg() style.Color { return themeOrDefault(ui.theme).Danger }
 const IndicatorErrorTitle = "Error"
 
 // IndicatorText returns the line the indicator shows for e: its text, in the
-// indicator's color, or, when e has a hint, its text and then a space and the
-// hint, all in mutedFg. An error's text follows IndicatorErrorTitle, in
-// errorFg, and a space, in mutedFg.
+// indicator's color, or, when e has a hint or is a loading, its text and
+// then a space and the hint, if any, all in mutedFg. An error's text follows
+// IndicatorErrorTitle, in errorFg, and a space, in mutedFg.
 func IndicatorText(e EventIndicatorShow, errorFg style.Color) style.StyledText {
 	if e.Error {
 		return style.NewStyledText(
@@ -68,14 +69,14 @@ func IndicatorText(e EventIndicatorShow, errorFg style.Color) style.StyledText {
 			style.TextChunk{Text: " " + e.Text, Fg: mutedFg},
 		)
 	}
-	if e.Hint == "" {
+	if e.Hint == "" && !e.Loading {
 		return style.NewStyledText(style.Plain(e.Text))
 	}
-	fg := mutedFg
-	return style.NewStyledText(
-		style.TextChunk{Text: e.Text, Fg: fg},
-		style.TextChunk{Text: " " + e.Hint, Fg: fg},
-	)
+	chunks := []style.TextChunk{{Text: e.Text, Fg: mutedFg}}
+	if e.Hint != "" {
+		chunks = append(chunks, style.TextChunk{Text: " " + e.Hint, Fg: mutedFg})
+	}
+	return style.NewStyledText(chunks...)
 }
 
 // TickIndicator brings the time a run has taken up to date every
@@ -126,14 +127,24 @@ func (ui *UI) DetailText(detail string, isJSON bool) style.StyledText {
 func (ui *UI) HideIndicator() {
 	ui.indicatorBox.SetGone(true)
 	ui.indicatorError = false
+	ui.indicatorLoading = false
 	ui.SyncBlink()
 }
 
+// HideLoading dismisses the indicator while it shows a loading, as
+// EventIndicatorShow.Loading marks it, and leaves it as it is otherwise, as
+// when the time of a run or an error took its place.
+func (ui *UI) HideLoading() {
+	if ui.indicatorLoading {
+		ui.HideIndicator()
+	}
+}
+
 // SyncBlink blinks the markers while the indicator shows the time of a run
-// in progress, shown as the blink starts, and stops it otherwise, showing
-// the markers again.
+// in progress, or a loading, shown as the blink starts, and stops it
+// otherwise, showing the markers again.
 func (ui *UI) SyncBlink() {
-	on := ui.indicatorBox.Visible() && ui.service.state.Working
+	on := ui.indicatorBox.Visible() && (ui.service.state.Working || ui.indicatorLoading)
 	was := ui.blink.On.Load()
 	if on && !was {
 		ui.blink.Start = time.Now()
@@ -148,15 +159,16 @@ func (ui *UI) SyncBlink() {
 }
 
 // ShowIndicatorMarker shows the marker before the indicator's text while a
-// turn is in progress, or the indicator shows an error, in its left padding,
-// as a tool call shows its marker, in the color IndicatorMarkerFg gives it,
-// and hides it otherwise. The text stays where it is either way.
+// turn is in progress, or the indicator shows an error or a loading, in its
+// left padding, as a tool call shows its marker, in the color
+// IndicatorMarkerFg gives it, and hides it otherwise. The text stays where
+// it is either way.
 func (ui *UI) ShowIndicatorMarker() {
 	if ui.indicatorMarker == nil {
 		return
 	}
 	StyleMarker(ui.indicatorMarker, ui.service.state.MarkerShape, ui.IndicatorMarkerFg())
-	show := ui.service.state.Working || ui.indicatorError
+	show := ui.service.state.Working || ui.indicatorError || ui.indicatorLoading
 	if ui.indicatorMarker.Visible() == show {
 		return
 	}

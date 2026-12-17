@@ -40,9 +40,9 @@ const (
 	// pnpm, which flow updates itself with. The launcher of flow's npm
 	// package sets it.
 	EnvManagedBy = "FLOW_MANAGED_BY"
-	// EnvClaudePath sets the claude command, Claude Code's CLI, that the
-	// claude-agent-sdk provider runs. Without it, flow looks for claude on
-	// the PATH and where Claude Code's installers put it.
+	// EnvClaudePath sets the path of the claude command that the
+	// claude-agent-sdk provider runs. Without it, flow searches the PATH
+	// and the command's usual install locations.
 	EnvClaudePath = "FLOW_CLAUDE_PATH"
 )
 

@@ -103,6 +103,38 @@ func TestBlinkFollowsTheRun(t *testing.T) {
 	})
 }
 
+// TestLoadingIndicator checks that a loading shows in the indicator with its
+// marker blinking, and that hiding the loading hides it, but not what took
+// its place since: the time of a run in progress, or an error.
+func TestLoadingIndicator(t *testing.T) {
+	ui := newBuiltTestUI(t, true)
+	ui.Apply([]UIEvent{UsageLoadingIndicator()})
+	if !ui.indicatorBox.Visible() || ui.indicatorLabel.PlainText() != UsageLoadingText {
+		t.Fatalf("indicator = %q, visible %v; want %q shown", ui.indicatorLabel.PlainText(), ui.indicatorBox.Visible(), UsageLoadingText)
+	}
+	if !ui.indicatorMarker.Visible() || !ui.blink.On.Load() {
+		t.Errorf("loading: marker shown %v, blinking %v; want its marker blinking", ui.indicatorMarker.Visible(), ui.blink.On.Load())
+	}
+	ui.Apply([]UIEvent{EventLoadingHide{}})
+	if ui.indicatorBox.Visible() || ui.blink.On.Load() {
+		t.Errorf("loading hidden: indicator visible %v, blinking %v; want neither", ui.indicatorBox.Visible(), ui.blink.On.Load())
+	}
+
+	for name, replace := range map[string]func() []UIEvent{
+		"run":   func() []UIEvent { return ui.service.ShowIndicator("") },
+		"error": func() []UIEvent { return ui.service.ShowError(app.Error{Message: "Request failed"}) },
+	} {
+		ui.Apply([]UIEvent{UsageLoadingIndicator()})
+		ui.Apply(replace())
+		want := ui.indicatorLabel.PlainText()
+		ui.Apply([]UIEvent{EventLoadingHide{}})
+		if !ui.indicatorBox.Visible() || ui.indicatorLabel.PlainText() != want {
+			t.Errorf("%s: loading hidden over it: indicator %q, visible %v; want %q kept", name, ui.indicatorLabel.PlainText(), ui.indicatorBox.Visible(), want)
+		}
+		ui.Apply(ui.service.HideIndicator())
+	}
+}
+
 // TestToolMarkerBlinks checks that the marker of a call blinks while the
 // call executes, the marker shows, and the blink runs, and that of no other
 // call: not a queued or ended one, not one whose marker is off, and not one

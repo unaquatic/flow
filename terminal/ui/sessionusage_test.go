@@ -101,25 +101,6 @@ func TestContextChunk(t *testing.T) {
 	}
 }
 
-// TestModelName checks that the status row names a model without its provider,
-// as its catalog ID,
-// with its reasoning effort after a space, and keeps the colons of a model ID.
-func TestModelName(t *testing.T) {
-	for model, want := range map[string]string{
-		"provider-a/lab-a/model-b":                     "lab-a/model-b",
-		"provider-b/lab-b/model-d":                     "lab-b/model-d",
-		"model-d":                                      "model-d",
-		"provider-a/lab-a/model-b-fast:medium":         "lab-a/model-b-fast medium",
-		"provider-b/lab-b/model-f:max":                 "lab-b/model-f max",
-		"provider-a/ft:model-a:acme:support:a1b2":      "ft:model-a:acme:support:a1b2",
-		"provider-a/ft:model-a:acme:support:a1b2:high": "ft:model-a:acme:support:a1b2 high",
-	} {
-		if got := ModelName(model); got != want {
-			t.Errorf("ModelName(%q) = %q, want %q", model, got, want)
-		}
-	}
-}
-
 // TestDisplayName checks that a model reads as its variant's name and its
 // effort's name, without its lab's, and that a model the catalog does not
 // list reads as its model, after its lab, as unknown, and the name of its

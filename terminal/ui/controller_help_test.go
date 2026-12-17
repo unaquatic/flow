@@ -3,53 +3,19 @@ package ui
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
-// TestUsageLines checks the rows /usage shows, and that a model that is not
-// set reads as StatusNone.
-func TestUsageLines(t *testing.T) {
-	info := UsageInfo{
-		Model:  "lab-a/model-a:high",
-		Usage:  SessionUsage{Input: 120_000, Output: 8_400, CacheRead: 310_000, CacheWrite: 2_000, Cost: 0.42, Context: 20_000, Window: 400_000},
-		Worked: 3*time.Minute + 12*time.Second,
+// TestHelpCommand checks that /help adds a system notice under its title.
+func TestHelpCommand(t *testing.T) {
+	s, _ := newTestService(t)
+	s.InitSession(t.Context(), "")
+	out := s.HandleSubmit("/help")
+	if len(out) == 0 {
+		t.Fatal("/help added nothing")
 	}
-	var got []string
-	for _, line := range UsageLines(info, nil) {
-		got = append(got, line.PlainText())
-	}
-	want := []string{
-		"Model        model-a high",
-		"Context      20K / 400K 5%",
-		"Input        120K",
-		"Output       8.4K",
-		"Cache read   310K",
-		"Cache write  2.0K",
-		"Cost         $0.42",
-		"Worked       3m 12s",
-	}
-	if strings.Join(got, "\n") != strings.Join(want, "\n") {
-		t.Errorf("UsageLines =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if first := UsageLines(UsageInfo{}, nil)[0].PlainText(); first != "Model        "+StatusNone {
-		t.Errorf("first row without a model = %q", first)
-	}
-}
-
-// TestUsageAndHelpCommands checks that /usage, /context and /help each add
-// a system notice under its title.
-func TestUsageAndHelpCommands(t *testing.T) {
-	for cmd, title := range map[string]string{"/usage": UsageTitle, "/context": UsageTitle, "/help": HelpTitle} {
-		s, _ := newTestService(t)
-		s.InitSession(t.Context(), "")
-		out := s.HandleSubmit(cmd)
-		if len(out) == 0 {
-			t.Fatalf("%s added nothing", cmd)
-		}
-		n, ok := toastOf(out[len(out)-1])
-		if !ok || n.Title != title || n.Surface != NoticeBar {
-			t.Errorf("%s = %+v, want a bar notice titled %s", cmd, out[len(out)-1], title)
-		}
+	n, ok := toastOf(out[len(out)-1])
+	if !ok || n.Title != HelpTitle || n.Surface != NoticeBar {
+		t.Errorf("/help = %+v, want a bar notice titled %s", out[len(out)-1], HelpTitle)
 	}
 }
 

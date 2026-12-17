@@ -339,14 +339,20 @@ func TestTranscriptFrames(t *testing.T) {
 			info.Provider, info.Model, info.Usage.Window = "", "", 0
 			ui.AddNotice(StatusNotice(StatusLines(info, nil)))
 		}},
-		// /usage shows the session's context, tokens, cost and worked time,
-		// the context colored as /status colors it.
-		{name: "usage_notice", w: 48, h: 12, add: func(ui *UI) {
-			ui.AddNotice(Notice{Title: UsageTitle, Lines: UsageLines(UsageInfo{
-				Model:  "lab-a/model-a:high",
-				Usage:  SessionUsage{Input: 120_000, Output: 8_400, CacheRead: 310_000, CacheWrite: 2_000, Cost: 0.42, Context: 300_000, Window: 400_000},
-				Worked: 3*time.Minute + 12*time.Second,
-			}, nil)})
+		// /usage shows each subscription's limits under its provider, the
+		// plan dim: a bar and the share used, in the warning color above
+		// 70% and the danger color above 90%, as the context is, the cells
+		// left in the strong border color, and when the window resets,
+		// dim, each section's labels as wide as its widest. A limit not
+		// turned on says so, dim. A provider whose usage could not be read
+		// shows its error in the danger color, and one of no limits says
+		// so, dim.
+		{name: "usage_notice", w: 72, h: 18, add: func(ui *UI) {
+			ui.AddNotice(Notice{Title: UsageTitle, Lines: UsageLines(usageSections(), usageNow, nil)})
+		}},
+		// With no subscription login, /usage tells how to add one.
+		{name: "usage_notice_none", w: 60, h: 4, add: func(ui *UI) {
+			ui.AddNotice(Notice{Title: UsageTitle, Lines: UsageLines(nil, usageNow, nil)})
 		}},
 		// /help lists the commands and then the keys, names in the primary
 		// color.
@@ -1317,20 +1323,30 @@ func TestIndicatorFrames(t *testing.T) {
 
 // TestIndicatorBlinkFrames draws the indicator of a run in progress, whose
 // marker before the time blinks: shown, and off, as □, while the time stays
-// where it is. The time and the hint after it stay in their own colors.
+// where it is. The time and the hint after it stay in their own colors. A
+// loading, as /usage shows while it reads, blinks its marker the same way,
+// before its text, muted as the time is.
 func TestIndicatorBlinkFrames(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		off  bool
+		// loading shows the loading of /usage in place of a run's time.
+		loading bool
 	}{
 		{name: "indicator_blink_on"},
 		{name: "indicator_blink_off", off: true},
+		{name: "indicator_loading_on", loading: true},
+		{name: "indicator_loading_off", off: true, loading: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ui := newInputTestUI(t)
 			ui.inline = true
-			ui.service.state.Working = true
-			ui.ShowIndicator(WorkingIndicator(12*time.Second, false))
+			if tt.loading {
+				ui.ShowIndicator(UsageLoadingIndicator())
+			} else {
+				ui.service.state.Working = true
+				ui.ShowIndicator(WorkingIndicator(12*time.Second, false))
+			}
 			ui.blink.Off = tt.off
 			buf := renderFrames(56, 2, detachFromRoot(ui, ui.indicatorBox))
 			testutil.AssertGoldenFrames(t, tt.name, buf, surfaceNames(ui))
