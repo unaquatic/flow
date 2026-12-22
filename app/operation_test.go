@@ -406,7 +406,7 @@ func (s *sectioner) SystemPrompt(_ context.Context, sys extension.System) string
 // session opens with, and that it is asked once, as the session opens.
 func TestSend_SystemHook(t *testing.T) {
 	a, gw := newActorTestApp(t, "reply")
-	hook := &sectioner{section: "<available_skills>\n</available_skills>"}
+	hook := &sectioner{section: "<skills>\n</skills>"}
 	a.extensions = append(a.extensions, hook)
 	a.tools = newTools(agent.Tool{Name: "read", Schema: agent.InputSchema{Type: "object"}})
 	a.instructions = "Answer in haiku."

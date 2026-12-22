@@ -149,23 +149,21 @@ func TestParseCommand(t *testing.T) {
 	}
 }
 
-// TestListing checks that skills are listed in a skill_instructions tag, as
-// the standard writes them, escaped, without those only a prompt invokes,
+// TestListing checks that skills are listed in a skills tag, each as the
+// standard writes it, escaped, without those only a prompt invokes,
 // and that nothing is listed when no tool could read them.
 func TestListing(t *testing.T) {
 	skills := []Skill{
 		{Name: "review", Description: "Review <code> & tests.", Path: "/home/u/.agents/skills/review/SKILL.md"},
 		{Name: "secret", Description: "Only on demand.", Path: "/s/SKILL.md", DisableModelInvocation: true},
 	}
-	want := `<skill_instructions>
-<available_skills>
+	want := `<skills>
   <skill>
     <name>review</name>
     <description>Review &lt;code&gt; &amp; tests.</description>
     <location>/home/u/.agents/skills/review/SKILL.md</location>
   </skill>
-</available_skills>
-</skill_instructions>`
+</skills>`
 	if got := Listing(skills, "read"); got != want {
 		t.Errorf("Listing = %q, want %q", got, want)
 	}

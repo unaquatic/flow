@@ -275,7 +275,7 @@ func TestRunSkill(t *testing.T) {
 // invoke one as it is typed, without the skill's instructions.
 func TestRunNoSkills(t *testing.T) {
 	system, prompt, _ := skillRun(t, RunOptions{Format: OutputText, NoSkills: true}, "/skill:review check main.go")
-	if text := system.TextContent(); strings.Contains(text, skills.AvailableTag) {
+	if text := system.TextContent(); strings.Contains(text, "<"+skills.ListingTag+">") {
 		t.Errorf("system message = %q, want no skills listed", text)
 	}
 	if len(prompt.Content) != 1 || prompt.Content[0].(message.TextPart).Text != "/skill:review check main.go" {

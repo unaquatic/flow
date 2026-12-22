@@ -293,18 +293,14 @@ func ListingTool(tools []agent.ToolDefinition) string {
 
 // ListingTag is the tag of the section of the system prompt that lists the
 // skills, as flow tags each section of it.
-const ListingTag = "skill_instructions"
-
-// AvailableTag is the tag that holds the list of skills in the system
-// prompt, as the Agent Skills standard names it.
-const AvailableTag = "available_skills"
+const ListingTag = "skills"
 
 // Listing returns the section of the system prompt that lists skills, in a
 // ListingTag tag, each tag on a line of its own: each skill's name,
-// description and location in an AvailableTag tag, escaped, as the Agent
-// Skills standard writes them. A skill whose DisableModelInvocation is set
-// is left out, and so is the whole listing when none is left, or when tool,
-// the tool that reads files, is "", since the model could load none.
+// description and location in a skill tag, escaped, as the Agent Skills
+// standard writes them. A skill whose DisableModelInvocation is set is left
+// out, and so is the whole listing when none is left, or when tool, the tool
+// that reads files, is "", since the model could load none.
 func Listing(skills []Skill, tool string) string {
 	skills = slices.DeleteFunc(slices.Clone(skills), func(s Skill) bool { return s.DisableModelInvocation })
 	if len(skills) == 0 || tool == "" {
@@ -312,7 +308,6 @@ func Listing(skills []Skill, tool string) string {
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "<%s>\n", ListingTag)
-	fmt.Fprintf(&b, "<%s>\n", AvailableTag)
 	for _, s := range skills {
 		b.WriteString("  <skill>\n")
 		fmt.Fprintf(&b, "    <name>%s</name>\n", html.EscapeString(s.Name))
@@ -320,7 +315,7 @@ func Listing(skills []Skill, tool string) string {
 		fmt.Fprintf(&b, "    <location>%s</location>\n", html.EscapeString(s.Path))
 		b.WriteString("  </skill>\n")
 	}
-	fmt.Fprintf(&b, "</%s>\n</%s>", AvailableTag, ListingTag)
+	fmt.Fprintf(&b, "</%s>", ListingTag)
 	return b.String()
 }
 
