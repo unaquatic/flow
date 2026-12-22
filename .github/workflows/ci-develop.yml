@@ -2,8 +2,10 @@ name: CI Develop
 
 run-name: Checks ${{ github.sha }}
 
-# Every push to main, as a squash-merged pull request is, is checked. It is
-# not released: a release starts from a version tag pushed by hand, as
+# Every push to main, as a squash-merged pull request is, is checked, with
+# its tests on Linux alone: its pull request ran them on every system flow
+# ships for, and the version tag runs them there again before a release. It
+# is not released: a release starts from a version tag pushed by hand, as
 # ci-tag.yml describes.
 on:
   push:
@@ -18,3 +20,5 @@ jobs:
     name: Check
     uses: ./.github/workflows/run-checks.yml
     secrets: inherit
+    with:
+      platforms: '["ubuntu-latest"]'
