@@ -9,10 +9,6 @@ on:
         description: "Git ref to check, or empty for the triggering commit"
         type: string
         default: ""
-      platforms:
-        description: "JSON list of the runners to test on, or empty for every system flow ships for"
-        type: string
-        default: ""
 
 concurrency:
   group: run-checks-${{ inputs.ref || github.ref }}
@@ -23,8 +19,7 @@ permissions:
 
 jobs:
   # Lint checks what reads the same on every system once, on Linux, vetting
-  # the Windows and macOS builds too, so that a caller testing on fewer
-  # systems still compiles the code of each.
+  # the Windows build too.
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -47,16 +42,14 @@ jobs:
         run: |
           go vet ./...
           GOOS=windows go vet ./...
-          GOOS=darwin go vet ./...
 
-  # Test runs the tests on each system flow ships for, or on the runners the
-  # caller names in platforms.
+  # Test runs the tests on each system flow ships for.
   test:
     name: Test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.platforms || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
