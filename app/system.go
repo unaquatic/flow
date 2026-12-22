@@ -15,15 +15,28 @@ import (
 	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/flow/extension"
 	"github.com/unaquatic/flow/internal/project"
+	"github.com/unaquatic/flow/product"
 )
 
-// DefaultSystemPrompt is the instructions every session opens with, untagged,
-// before the files of instructions and the configuration's
-// agent.instructions, as SystemInstruction joins them. It is empty: a
-// session's system prompt is what those files and the configuration say, and
-// nothing of flow's own. The tools the model may call are stored beside it, in the
-// same system message, as emitSystem stores them.
-var DefaultSystemPrompt = ""
+// DefaultSystemPrompt is the text of the SystemTag section every session
+// opens with, before the files of instructions and the configuration's
+// agent.instructions, as SystemInstruction joins them, unless the user's
+// SystemFile or the app's Options.SystemInstruction takes its place. It tells
+// the model what it is and where it runs, and nothing more: how to work is
+// for those files and the configuration to say. The tools the model may call
+// are stored beside it, in the same system message, as emitSystem stores
+// them.
+var DefaultSystemPrompt = "You are an agent running inside a command-line tool named " + product.Name + "."
+
+// SystemTag is the tag of the first section of the system prompt, which
+// holds DefaultSystemPrompt or the text in its place.
+const SystemTag = "system"
+
+// SystemFile is the name of the file, in flow's data directory, whose text
+// takes the place of DefaultSystemPrompt, as FindSystem reads it. A
+// project's is not read, so that opening a folder never changes what flow
+// tells the model it is.
+const SystemFile = "SYSTEM.md"
 
 // InstructionsFile is the usual name of the file of instructions that the
 // system prompt holds: the user's own, in flow's data directory, and the
@@ -40,10 +53,11 @@ const InstructionsOverrideFile = "AGENTS.override.md"
 // those a folder holds, the first that is not blank is the folder's file.
 var InstructionsFiles = [...]string{InstructionsOverrideFile, InstructionsFile}
 
-// InstructionsTag is the tag of each section of the system prompt: one for
-// each file of instructions, whose path attribute names the file, and then
-// one, without a path, for the configuration's agent.instructions, or the
-// app's Options.Instructions in its place.
+// InstructionsTag is the tag of each section of instructions of the system
+// prompt, after the SystemTag one: one for each file of instructions, whose
+// path attribute names the file, and then one, without a path, for the
+// configuration's agent.instructions, or the app's Options.Instructions in
+// its place.
 const InstructionsTag = "instructions"
 
 // Instruction is a file of instructions the system prompt holds.
@@ -71,14 +85,15 @@ func Section(name, text string) string {
 }
 
 // SystemInstruction returns the text of the system message a session opens
-// with, each piece a blank line after the one before it: DefaultSystemPrompt
-// as it is, then each of instructions as Tagged writes it, then each of
-// sections, which the extension.SystemHook of the app's extensions add, as
-// they wrote it, and then extra, the configuration's agent.instructions, in
-// an InstructionsTag section without a path. A blank instruction is left
-// out, as is a blank piece, so the text is empty when every piece is.
-func SystemInstruction(instructions []Instruction, extra string, sections ...string) string {
-	pieces := []string{strings.TrimSpace(DefaultSystemPrompt)}
+// with, each piece a blank line after the one before it: system, which is
+// DefaultSystemPrompt or the text in its place, in a SystemTag section, then
+// each of instructions as Tagged writes it, then each of sections, which the
+// extension.SystemHook of the app's extensions add, as they wrote it, and
+// then extra, the configuration's agent.instructions, in an InstructionsTag
+// section without a path. A blank instruction is left out, as is a blank
+// piece, so the text is empty when every piece is.
+func SystemInstruction(system string, instructions []Instruction, extra string, sections ...string) string {
+	pieces := []string{Section(SystemTag, system)}
 	for _, in := range instructions {
 		if strings.TrimSpace(in.Text) != "" {
 			pieces = append(pieces, in.Tagged())
@@ -89,6 +104,27 @@ func SystemInstruction(instructions []Instruction, extra string, sections ...str
 	}
 	pieces = append(pieces, Section(InstructionsTag, extra))
 	return strings.Join(slices.DeleteFunc(pieces, func(p string) bool { return p == "" }), "\n\n")
+}
+
+// FindSystem returns the text of the SystemTag section of the system prompt:
+// that of the SystemFile in dataDir, flow's data directory, without the blank
+// space around it, or DefaultSystemPrompt when there is no such file. A blank
+// file returns "", which leaves the section out. A file that cannot be read
+// is logged, and DefaultSystemPrompt returned, so that it never keeps a
+// prompt from being sent. dataDir may be empty, for none.
+func FindSystem(dataDir string) string {
+	if dataDir == "" {
+		return DefaultSystemPrompt
+	}
+	path := filepath.Join(dataDir, SystemFile)
+	body, err := os.ReadFile(path)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("read system instruction", "path", path, "err", err)
+		}
+		return DefaultSystemPrompt
+	}
+	return strings.TrimSpace(string(body))
 }
 
 // FindInstructions returns the files of instructions the system prompt
@@ -155,9 +191,11 @@ func FindInstructions(dataDir, workingDir string) []Instruction {
 // sends, as the transcript shows it. The system message is the first
 // message of a new session, so it stores the session too, which it then
 // publishes as EventSessionUpdated. Its text is SystemInstruction's, of the
-// files of instructions FindInstructions finds, in flow's data directory
-// and the project, unless the app's Options.NoInstructionFiles leaves them
-// out, the sections the extension.SystemHook of the app's extensions add,
+// text FindSystem finds in flow's data directory, or the app's
+// Options.SystemInstruction in its place, the files of instructions
+// FindInstructions finds, in flow's data directory and the project, unless
+// the app's Options.NoInstructionFiles leaves them out, the sections the
+// extension.SystemHook of the app's extensions add,
 // such as the skills the model may load, and the configuration's
 // agent.instructions, or the app's Options.Instructions in its place. Its
 // message.ToolSetPart, after the
@@ -180,6 +218,12 @@ func (s Session) emitSystem(tools []agent.ToolDefinition) error {
 	if err != nil {
 		return err
 	}
+	var system string
+	if s.app.systemInstruction != nil {
+		system = *s.app.systemInstruction
+	} else {
+		system = FindSystem(s.app.config.Dir)
+	}
 	var instructions []Instruction
 	if !s.app.noInstructionFiles {
 		instructions = FindInstructions(s.app.config.Dir, s.app.workingDir)
@@ -193,7 +237,7 @@ func (s Session) emitSystem(tools []agent.ToolDefinition) error {
 	for hook := range extension.Hooks[extension.SystemHook](s.app.extensions) {
 		sections = append(sections, hook.SystemPrompt(s.ctx, sys))
 	}
-	text := SystemInstruction(instructions, extra, sections...)
+	text := SystemInstruction(system, instructions, extra, sections...)
 	if text == "" && len(tools) == 0 {
 		return nil
 	}

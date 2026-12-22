@@ -36,7 +36,7 @@ func TestExport(t *testing.T) {
 	if err := runExport(t.Context(), &out, a, ExportOptions{Format: ExportMarkdown}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "# Untitled\n\n## User\n\nfix the tests\n\n## Agent\n\nAll green.\n"; got != want {
+	if got, want := out.String(), "# Untitled\n\n## System\n\n"+app.Section(app.SystemTag, app.DefaultSystemPrompt)+"\n\n## User\n\nfix the tests\n\n## Agent\n\nAll green.\n"; got != want {
 		t.Errorf("Markdown = %q, want %q", got, want)
 	}
 
@@ -55,8 +55,8 @@ func TestExport(t *testing.T) {
 	if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
 		t.Fatalf("JSON = %s: %v", out.String(), err)
 	}
-	if got.Session.ID != id || len(got.Messages) != 2 || got.Messages[0].Role != "user" || got.Messages[1].Role != "agent" {
-		t.Errorf("JSON = %+v, want session %s with the prompt and the answer", got, id)
+	if got.Session.ID != id || len(got.Messages) != 3 || got.Messages[0].Role != "system" || got.Messages[1].Role != "user" || got.Messages[2].Role != "agent" {
+		t.Errorf("JSON = %+v, want session %s with the system message, the prompt and the answer", got, id)
 	}
 
 	out.Reset()
@@ -64,10 +64,10 @@ func TestExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
-	if len(lines) != 3 {
-		t.Fatalf("JSON Lines =\n%s\nwant the session and its two messages", out.String())
+	if len(lines) != 4 {
+		t.Fatalf("JSON Lines =\n%s\nwant the session and its three messages", out.String())
 	}
-	for i, want := range []struct{ typ, role string }{{"session", ""}, {"message", "user"}, {"message", "agent"}} {
+	for i, want := range []struct{ typ, role string }{{"session", ""}, {"message", "system"}, {"message", "user"}, {"message", "agent"}} {
 		var line struct {
 			Type string            `json:"type"`
 			ID   message.SessionID `json:"id"`

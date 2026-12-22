@@ -132,6 +132,29 @@ func (v listValue) Set(s string) error {
 	return nil
 }
 
+// optionalValue is the flag.Value of a text that may be empty: any use of
+// the flag, even one of an empty string, "", makes the text non-nil, which
+// tells it apart from a flag not given.
+type optionalValue struct {
+	// text is the variable the flag sets.
+	text **string
+}
+
+// String returns the text quoted, so that an empty one differs from "", what
+// a flag not given returns.
+func (v optionalValue) String() string {
+	if v.text == nil || *v.text == nil {
+		return ""
+	}
+	return strconv.Quote(**v.text)
+}
+
+// Set sets the text to s.
+func (v optionalValue) Set(s string) error {
+	*v.text = &s
+	return nil
+}
+
 // pathsValue is the flag.Value of a list of paths, one per use of the
 // flag, so that a path may hold commas and spaces.
 type pathsValue struct {

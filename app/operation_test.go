@@ -52,7 +52,7 @@ const testInstructions = "Be brief."
 // newActorTestApp, whose user's AGENTS.md holds testInstructions and whose
 // configuration's agent.instructions is extra.
 func testSystemText(a *App, extra string) string {
-	return SystemInstruction([]Instruction{{Path: filepath.Join(a.config.Dir, InstructionsFile), Text: testInstructions}}, extra)
+	return SystemInstruction(DefaultSystemPrompt, []Instruction{{Path: filepath.Join(a.config.Dir, InstructionsFile), Text: testInstructions}}, extra)
 }
 
 // newActorTestApp returns an isolated app with a stubbed text stream, whose
@@ -213,10 +213,10 @@ func conversation(t *testing.T, branch []message.Content) []message.Content {
 }
 
 // TestSend_OpensWithTheSystemPrompt checks that a session's first prompt is
-// stored below a system message holding the user's and the project's
-// AGENTS.md and the configuration's agent.instructions, and nothing else,
-// that every request of the session sends it first, and that a later prompt
-// stores no other.
+// stored below a system message holding DefaultSystemPrompt, the user's and
+// the project's AGENTS.md and the configuration's agent.instructions, and
+// nothing else, that every request of the session sends it first, and that a
+// later prompt stores no other.
 func TestSend_OpensWithTheSystemPrompt(t *testing.T) {
 	a, gw := newActorTestApp(t, "reply")
 	a.workingDir = t.TempDir()
@@ -252,7 +252,9 @@ func TestSend_OpensWithTheSystemPrompt(t *testing.T) {
 		t.Errorf("stored %d system messages, want 1", systems)
 	}
 	text := branch[0].Parts[0].(message.TextPart).Text
-	want := `<instructions path="` + userFile + `">
+	want := Section(SystemTag, DefaultSystemPrompt) + `
+
+<instructions path="` + userFile + `">
 Call me Sam.
 </instructions>
 
@@ -278,10 +280,10 @@ Answer in haiku.
 	}
 }
 
-// TestSend_WithoutInstructionsSendsNoSystemMessage checks that a session
-// with no AGENTS.md and no agent.instructions has no system message to
-// send, and so stores none: its first prompt opens its history.
-func TestSend_WithoutInstructionsSendsNoSystemMessage(t *testing.T) {
+// TestSend_WithoutInstructionsSendsTheDefault checks that a session with no
+// AGENTS.md and no agent.instructions opens with a system message holding
+// DefaultSystemPrompt alone, which its request sends before the prompt.
+func TestSend_WithoutInstructionsSendsTheDefault(t *testing.T) {
 	a, gw := newActorTestApp(t, "reply")
 	if err := os.Remove(filepath.Join(a.config.Dir, InstructionsFile)); err != nil {
 		t.Fatal(err)
@@ -290,20 +292,68 @@ func TestSend_WithoutInstructionsSendsNoSystemMessage(t *testing.T) {
 	send(t, a, "ses_bare", SendInput{Text: "hi"})
 	collectUntilIdle(t, events)
 
-	branch := branchOf(t, a.Sessions(), "ses_bare")
-	if len(branch) != 2 || branch[0].Role != message.RoleUser || branch[0].ParentID != nil {
-		t.Errorf("branch = %+v, want the prompt at the root and its reply", branch)
+	if msgs := conversation(t, branchOf(t, a.Sessions(), "ses_bare")); len(msgs) != 2 || msgs[0].Role != message.RoleUser {
+		t.Errorf("messages below the system message = %+v, want the prompt and its reply", msgs)
 	}
-	if len(gw.StreamCalls) != 1 || gw.StreamCalls[0][0].Role != message.RoleUser {
-		t.Errorf("request = %+v, want it to open with the prompt", gw.StreamCalls)
+	if len(gw.StreamCalls) != 1 {
+		t.Fatalf("gateway saw %d stream calls, want 1", len(gw.StreamCalls))
+	}
+	if call := gw.StreamCalls[0]; len(call) != 2 || call[0].Role != message.RoleSystem || call[0].TextContent() != Section(SystemTag, DefaultSystemPrompt) {
+		t.Errorf("request = %+v, want DefaultSystemPrompt alone and then the prompt", call)
+	}
+}
+
+// TestSend_SystemFile checks that the user's SYSTEM.md takes the place of
+// DefaultSystemPrompt in a new session's system message, that
+// Options.SystemInstruction takes the place of both, that a project's
+// SYSTEM.md is not read, and that a session with a blank system text and no
+// instructions stores no system message.
+func TestSend_SystemFile(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		// file is the user's SYSTEM.md, or nil for none.
+		file   *string
+		option *string
+		want   string
+	}{
+		{"no file", nil, nil, DefaultSystemPrompt},
+		{"file", new("You are a tester.\n"), nil, "You are a tester."},
+		{"blank file", new("\n"), nil, ""},
+		{"option", new("You are a tester."), new("You are a poet."), "You are a poet."},
+		{"blank option", new("You are a tester."), new(""), ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			a, gw := newActorTestApp(t, "reply")
+			a.workingDir, a.systemInstruction = t.TempDir(), tt.option
+			write(t, filepath.Join(a.workingDir, SystemFile), "You are the project's.")
+			if tt.file != nil {
+				write(t, filepath.Join(a.config.Dir, SystemFile), *tt.file)
+			}
+			if err := os.Remove(filepath.Join(a.config.Dir, InstructionsFile)); err != nil {
+				t.Fatal(err)
+			}
+			events := a.Subscribe(t.Context())
+			send(t, a, "ses_file", SendInput{Text: "hi"})
+			collectUntilIdle(t, events)
+
+			call := gw.StreamCalls[0]
+			if tt.want == "" {
+				if len(call) != 1 || call[0].Role != message.RoleUser {
+					t.Errorf("request = %+v, want the prompt alone", call)
+				}
+				return
+			}
+			if want := Section(SystemTag, tt.want); call[0].Role != message.RoleSystem || call[0].TextContent() != want {
+				t.Errorf("request opens with %+v, want the system message %q", call[0], want)
+			}
+		})
 	}
 }
 
 // TestSend_SystemPromptOptions checks that Options.NoInstructionFiles leaves
 // the AGENTS.md files out of a new session's system message, and that
 // Options.Instructions takes the place of the configuration's
-// agent.instructions in it, or alone opens no system message when both
-// leave it empty.
+// agent.instructions in it.
 func TestSend_SystemPromptOptions(t *testing.T) {
 	for _, tt := range []struct {
 		name               string
@@ -320,7 +370,7 @@ func TestSend_SystemPromptOptions(t *testing.T) {
 		a, gw := newActorTestApp(t, "reply")
 		want := testSystemText(a, tt.extra)
 		if tt.noInstructionFiles {
-			want = SystemInstruction(nil, tt.extra)
+			want = SystemInstruction(DefaultSystemPrompt, nil, tt.extra)
 		}
 		settings := `{"default_provider":"mock","default_model":"test-model","agent":{"instructions":"Answer in prose."}}`
 		if err := os.WriteFile(filepath.Join(a.config.Dir, config.FileName), []byte(settings), 0o644); err != nil {
@@ -365,7 +415,7 @@ func TestSend_SystemHook(t *testing.T) {
 		send(t, a, "ses_hook", SendInput{Text: text})
 		collectUntilIdle(t, events)
 	}
-	want := SystemInstruction([]Instruction{{Path: filepath.Join(a.config.Dir, InstructionsFile), Text: testInstructions}},
+	want := SystemInstruction(DefaultSystemPrompt, []Instruction{{Path: filepath.Join(a.config.Dir, InstructionsFile), Text: testInstructions}},
 		"Answer in haiku.", hook.section)
 	if call := gw.StreamCalls[0]; call[0].Role != message.RoleSystem || call[0].TextContent() != want {
 		t.Errorf("request opens with %+v, want the system message %q", call[0], want)

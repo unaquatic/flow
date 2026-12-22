@@ -285,14 +285,14 @@ func TestRunNoSkills(t *testing.T) {
 
 // TestRunAppOptions checks that the app a printed run starts on, with the
 // options its flags give, leaves the AGENTS.md files out of a new session's
-// system prompt with --no-context-files, holds --instructions's text in
-// it, offers the model the built-in tools --tools names but for those
-// --exclude-tools names, even one flow offers no model by default, and
-// stops the run once the model has answered --max-steps times, printing
-// the answer it got to and telling of the flag.
+// system prompt with --no-context-files, holds --system-instruction's text
+// and then --instructions's in it, offers the model the built-in tools
+// --tools names but for those --exclude-tools names, even one flow offers no
+// model by default, and stops the run once the model has answered
+// --max-steps times, printing the answer it got to and telling of the flag.
 func TestRunAppOptions(t *testing.T) {
 	o := RunOptions{
-		Format: OutputText, NoContextFiles: true, Instructions: "Answer in haiku.", MaxSteps: 2,
+		Format: OutputText, SystemInstruction: new("You are a poet."), NoContextFiles: true, Instructions: "Answer in haiku.", MaxSteps: 2,
 		Tools: []string{"read", "grep", "bash"}, ExcludeTools: []string{"bash"},
 	}
 	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
@@ -326,8 +326,8 @@ func TestRunAppOptions(t *testing.T) {
 	if len(gw.StreamCalls) != 2 {
 		t.Fatalf("gateway saw %d requests, want 2", len(gw.StreamCalls))
 	}
-	if first := gw.StreamCalls[0][0]; first.Role != message.RoleSystem || first.TextContent() != app.SystemInstruction(nil, o.Instructions) {
-		t.Errorf("request opens with %+v, want the instructions alone", first)
+	if first := gw.StreamCalls[0][0]; first.Role != message.RoleSystem || first.TextContent() != app.SystemInstruction(*o.SystemInstruction, nil, o.Instructions) {
+		t.Errorf("request opens with %+v, want --system-instruction's text and the instructions alone", first)
 	}
 	var names []string
 	for _, d := range gw.StreamTools[0] {

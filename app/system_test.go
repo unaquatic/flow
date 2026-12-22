@@ -1,26 +1,34 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 )
 
-// TestSystemInstruction checks that the system prompt holds each
-// instruction file in an instructions tag naming its path, and then the
-// configured text, when it is not blank, in an instructions tag without one,
-// a blank line apart, and nothing else: no default text, no environment, no
-// empty tag, and nothing at all when there is neither.
+// TestSystemInstruction checks that the system prompt opens with the system
+// text in a system tag, and then holds each instruction file in an
+// instructions tag naming its path, and then the configured text in an
+// instructions tag without one, a blank line apart, and nothing else: no
+// environment, no tag of a blank text, and nothing at all when every text is
+// blank.
 func TestSystemInstruction(t *testing.T) {
-	if got := SystemInstruction([]Instruction{{Path: "/home/a/AGENTS.md", Text: " \n"}}, " \n"); got != "" {
+	if got := SystemInstruction(" \n", []Instruction{{Path: "/home/a/AGENTS.md", Text: " \n"}}, " \n"); got != "" {
 		t.Errorf("SystemInstruction of nothing = %q, want empty", got)
 	}
-	if got, want := SystemInstruction(nil, "\nBe brief.\n"), "<instructions>\nBe brief.\n</instructions>"; got != want {
+	const system = "<system>\nYou are a tester.\n</system>"
+	if got := SystemInstruction("\nYou are a tester.\n", nil, ""); got != system {
+		t.Errorf("SystemInstruction of the system text = %q, want %q", got, system)
+	}
+	if got, want := SystemInstruction("", nil, "\nBe brief.\n"), "<instructions>\nBe brief.\n</instructions>"; got != want {
 		t.Errorf("SystemInstruction of the configured text = %q, want %q", got, want)
 	}
 	instructions := []Instruction{{Path: "/home/a/AGENTS.md", Text: "Call me Sam."}, {Path: "/work/project/AGENTS.md", Text: "# Project\n\nUse tabs."}}
-	want := `<instructions path="/home/a/AGENTS.md">
+	want := system + `
+
+<instructions path="/home/a/AGENTS.md">
 Call me Sam.
 </instructions>
 
@@ -33,16 +41,43 @@ Use tabs.
 <instructions>
 Be brief.
 </instructions>`
-	if got := SystemInstruction(instructions, "Be brief."); got != want {
+	if got := SystemInstruction("You are a tester.", instructions, "Be brief."); got != want {
 		t.Errorf("SystemInstruction with instructions = %q, want %q", got, want)
 	}
-	want = "<instructions path=\"/home/a/AGENTS.md\">\nCall me Sam.\n</instructions>"
-	if got := SystemInstruction(instructions[:1], ""); got != want {
+	want = system + "\n\n<instructions path=\"/home/a/AGENTS.md\">\nCall me Sam.\n</instructions>"
+	if got := SystemInstruction("You are a tester.", instructions[:1], ""); got != want {
 		t.Errorf("SystemInstruction without configured text = %q, want %q", got, want)
 	}
-	want = "<instructions path=\"/home/a/AGENTS.md\">\nCall me Sam.\n</instructions>\n\n<skills>\n</skills>\n\n<instructions>\nBe brief.\n</instructions>"
-	if got := SystemInstruction(instructions[:1], "Be brief.", " \n", "\n<skills>\n</skills>\n"); got != want {
+	want = system + "\n\n<instructions path=\"/home/a/AGENTS.md\">\nCall me Sam.\n</instructions>\n\n<skills>\n</skills>\n\n<instructions>\nBe brief.\n</instructions>"
+	if got := SystemInstruction("You are a tester.", instructions[:1], "Be brief.", " \n", "\n<skills>\n</skills>\n"); got != want {
 		t.Errorf("SystemInstruction with sections = %q, want them between the files and the configured text, %q", got, want)
+	}
+}
+
+// TestFindSystem checks that the data directory's SYSTEM.md takes the place
+// of DefaultSystemPrompt, a blank one with no text, and that
+// DefaultSystemPrompt stays without a file, without a data directory, and
+// when the file cannot be read.
+func TestFindSystem(t *testing.T) {
+	data := t.TempDir()
+	path := filepath.Join(data, SystemFile)
+	for _, dir := range []string{"", data} {
+		if got := FindSystem(dir); got != DefaultSystemPrompt {
+			t.Errorf("FindSystem(%q) without a file = %q, want the default", dir, got)
+		}
+	}
+	for body, want := range map[string]string{"\nYou are a tester.\n": "You are a tester.", " \n": ""} {
+		write(t, path, body)
+		if got := FindSystem(data); got != want {
+			t.Errorf("FindSystem of %q = %q, want %q", body, got, want)
+		}
+	}
+	// A folder in the file's place cannot be read as one.
+	if err := errors.Join(os.Remove(path), os.Mkdir(path, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if got := FindSystem(data); got != DefaultSystemPrompt {
+		t.Errorf("FindSystem of an unreadable file = %q, want the default", got)
 	}
 }
 

@@ -47,8 +47,9 @@ type App struct {
 	workingDir string
 	// lockDir holds the lock file of each session.
 	lockDir string
-	// noInstructionFiles, instructions, maxSteps and noQuestions are those
-	// of the Options the app was made with.
+	// systemInstruction, noInstructionFiles, instructions, maxSteps and
+	// noQuestions are those of the Options the app was made with.
+	systemInstruction  *string
 	noInstructionFiles bool
 	instructions       string
 	maxSteps           int
@@ -97,9 +98,15 @@ type Options struct {
 	// are those of that folder. A session the database does not hold leaves
 	// the working directory as it is.
 	Session message.SessionID
+	// SystemInstruction, when not nil, is the text of the system prompt's
+	// SystemTag section in each new session, in place of the user's
+	// SystemFile and of DefaultSystemPrompt. A blank text leaves the section
+	// out.
+	SystemInstruction *string
 	// NoInstructionFiles leaves the files of instructions, such as AGENTS.md,
-	// out of the system prompt of each new session, which then holds the
-	// instructions of the configuration, or Instructions, alone.
+	// out of the system prompt of each new session, whose only instructions
+	// after its SystemTag section are then those of the configuration, or
+	// Instructions. The user's SystemFile is still read.
 	NoInstructionFiles bool
 	// Instructions, when not empty, is the text of the system prompt's
 	// InstructionsTag section in each new session, in place of the
@@ -216,6 +223,7 @@ func New(ctx context.Context, conf *config.Service, opts Options) (*App, error) 
 		workingDir: wd,
 		lockDir:    filepath.Join(conf.Dir, "locks"),
 
+		systemInstruction:  opts.SystemInstruction,
 		noInstructionFiles: opts.NoInstructionFiles,
 		instructions:       opts.Instructions,
 		maxSteps:           opts.MaxSteps,
