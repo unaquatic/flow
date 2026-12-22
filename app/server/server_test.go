@@ -495,10 +495,6 @@ func TestEventStream(t *testing.T) {
 	if event, _ := readSSEEvent(t, body); event != string(app.TypeAgentStarted) {
 		t.Fatalf("first event = %q, want %q", event, app.TypeAgentStarted)
 	}
-	event, data := readSSEEvent(t, body)
-	if event != string(app.TypeMessageStarted) {
-		t.Fatalf("second event = %q, want %q", event, app.TypeMessageStarted)
-	}
 	var started struct {
 		SessionID message.SessionID `json:"session_id"`
 		Message   struct {
@@ -509,14 +505,24 @@ func TestEventStream(t *testing.T) {
 			} `json:"parts"`
 		} `json:"message"`
 	}
-	if err := json.Unmarshal([]byte(data), &started); err != nil {
-		t.Fatalf("decode event data: %v", err)
+	// The system message the session opens with starts before the prompt.
+	for _, role := range []string{"system", "user"} {
+		event, data := readSSEEvent(t, body)
+		for event != string(app.TypeMessageStarted) {
+			event, data = readSSEEvent(t, body)
+		}
+		if err := json.Unmarshal([]byte(data), &started); err != nil {
+			t.Fatalf("decode event data: %v", err)
+		}
+		if started.Message.Role != role {
+			t.Fatalf("message started with role %q, want %q", started.Message.Role, role)
+		}
 	}
 	if started.SessionID != sess.ID {
 		t.Errorf("session_id = %q, want %q", started.SessionID, sess.ID)
 	}
-	if msg := started.Message; msg.ID != string(send.MessageID) || msg.Role != "user" {
-		t.Errorf("message id, role = %q, %q, want %q, user", msg.ID, msg.Role, send.MessageID)
+	if id := started.Message.ID; id != string(send.MessageID) {
+		t.Errorf("message id = %q, want %q", id, send.MessageID)
 	}
 	if parts := started.Message.Parts; len(parts) != 1 || parts[0].Text != "hello" {
 		t.Errorf("parts = %+v, want the text hello", parts)

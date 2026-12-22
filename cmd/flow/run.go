@@ -47,6 +47,11 @@ type RunOptions struct {
 	// Name is the title the run gives its session, or empty to leave the
 	// title to the session's titling.
 	Name string
+	// SystemInstruction is the text of the system section of the system
+	// prompt of the run's new session, in place of the user's SYSTEM.md and
+	// of flow's own, or nil to keep them. An empty text leaves the section
+	// out.
+	SystemInstruction *string
 	// NoContextFiles leaves the AGENTS.md files out of the system prompt
 	// of the run's new session.
 	NoContextFiles bool
@@ -78,7 +83,7 @@ type RunOptions struct {
 // which flow takes only with --print.
 func (o RunOptions) PrintOnly() bool {
 	return o.Format != OutputText || o.Output != "" || o.NoSession || o.Name != "" ||
-		o.NoContextFiles || o.Instructions != "" || o.MaxSteps != 0 ||
+		o.SystemInstruction != nil || o.NoContextFiles || o.Instructions != "" || o.MaxSteps != 0 ||
 		o.Tools != nil || o.ExcludeTools != nil || o.Files != nil
 }
 
@@ -91,6 +96,7 @@ func (o RunOptions) AppOptions() app.Options {
 	return app.Options{
 		Session:            message.SessionID(o.Session),
 		Extensions:         extensionsWith(sel.Load, o.NoSkills),
+		SystemInstruction:  o.SystemInstruction,
 		NoInstructionFiles: o.NoContextFiles,
 		Instructions:       o.Instructions,
 		MaxSteps:           o.MaxSteps,
@@ -175,6 +181,7 @@ var runCmd = &cmdline.Command[RunOptions]{
 // leave out, which some providers refuse to take without them.
 var printExclusive = [][]string{
 	{"no-session", "continue"}, {"no-session", "session"}, {"no-session", "name"},
+	{"system-instruction", "continue"}, {"system-instruction", "session"},
 	{"instructions", "continue"}, {"instructions", "session"},
 	{"no-context-files", "continue"}, {"no-context-files", "session"},
 	{"tools", "continue"}, {"tools", "session"},
@@ -192,6 +199,8 @@ func printFlags(fs *flag.FlagSet, o *RunOptions) {
 	const nameUsage = "Title the session of a printed run"
 	fs.StringVar(&o.Name, "name", "", nameUsage)
 	fs.StringVar(&o.Name, "n", "", nameUsage)
+	fs.Var(optionalValue{text: &o.SystemInstruction}, "system-instruction",
+		"System `text` of a printed run, in place of the data directory's SYSTEM.md and of flow's own, or \"\" for none")
 	fs.BoolVar(&o.NoContextFiles, "no-context-files", false, "Leave the AGENTS.md files out of the system prompt of a printed run")
 	fs.StringVar(&o.Instructions, "instructions", "", "Instructions `text` of a printed run, in place of the configuration's agent.instructions")
 	fs.Var(positiveValue{n: &o.MaxSteps}, "max-steps", "Most model responses a printed run makes, `n` (default no limit)")

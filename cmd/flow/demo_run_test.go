@@ -54,7 +54,10 @@ func checkRunDemoJSON(t *testing.T, out string) {
 		var ev struct {
 			Type    app.EventType `json:"type"`
 			Message struct {
-				Role string `json:"role"`
+				Role  string `json:"role"`
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
 			} `json:"message"`
 			Part struct {
 				Text string `json:"text"`
@@ -63,8 +66,8 @@ func checkRunDemoJSON(t *testing.T, out string) {
 		if err := json.Unmarshal([]byte(line), &ev); err != nil {
 			t.Fatalf("line %q is no JSON object: %v", line, err)
 		}
-		if ev.Message.Role == "system" {
-			t.Errorf("line %q holds a system message, want none in a demo", line)
+		if m := ev.Message; m.Role == "system" && (len(m.Parts) != 1 || m.Parts[0].Text != app.Section(app.SystemTag, app.DefaultSystemPrompt)) {
+			t.Errorf("line %q holds instructions, want app.DefaultSystemPrompt alone in a demo", line)
 		}
 		if ev.Type == app.TypePartEnded && ev.Part.Text != "Hi!" {
 			t.Errorf("part ended with %q, want Hi!", ev.Part.Text)
@@ -74,6 +77,7 @@ func checkRunDemoJSON(t *testing.T, out string) {
 	wantTypes := []app.EventType{
 		app.TypeAgentStarted,
 		app.TypeMessageStarted, app.TypeMessageEnded, app.TypeSessionUpdated,
+		app.TypeMessageStarted, app.TypeMessageEnded,
 		app.TypeMessageStarted, app.TypePartStarted, app.TypePartEnded, app.TypeMessageEnded,
 		app.TypeAgentEnded,
 	}

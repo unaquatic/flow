@@ -223,6 +223,8 @@ func TestSelectModelSavesTheDefault(t *testing.T) {
 	if err := q.s.SendPrompt("hi"); err != nil {
 		t.Fatalf("SendPrompt: %v", err)
 	}
+	// The system message the session opens with ends before the prompt starts.
+	q.until(app.TypeMessageEnded)
 	started := q.until(app.TypeMessageStarted).(app.EventMessageStarted)
 	if m := started.Message; agent.ParseVariantAt(m.Provider, m.Model, q.a.Models().Catalog()).String() != "provider-b/lab-b/model-y" {
 		t.Errorf("prompt sent to %s at %s, want provider-b/lab-b/model-y", m.Model, m.Provider)
