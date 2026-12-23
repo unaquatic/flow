@@ -1,57 +1,8 @@
 package ui
 
 import (
-	"time"
-
 	"github.com/unaquatic/fluid/style"
 )
-
-// UsageTitle heads the notice /usage shows.
-const UsageTitle = "Usage"
-
-// usageLabelWidth is the width of the label column of the notice /usage
-// shows.
-const usageLabelWidth = 13
-
-// UsageInfo holds the facts /usage shows, as UsageLines lays them out.
-type UsageInfo struct {
-	// Model is the terminal's model variant, as ModelName names it.
-	Model string
-	// Usage is the session's token use and what it cost.
-	Usage SessionUsage
-	// Worked is how long the session's turns took.
-	Worked time.Duration
-}
-
-// UsageLines returns the rows of the notice /usage shows, each a dim label
-// and its value: the model, the context as ContextValue gives it, the prompt
-// tokens processed anew, the output tokens, the prompt tokens read from and
-// written to a cache, what the requests cost at API prices, and how long the
-// turns took. A nil th uses the default theme.
-func UsageLines(info UsageInfo, th *style.Theme) []style.StyledText {
-	u := info.Usage
-	model := style.Plain(ModelName(info.Model))
-	if info.Model == "" {
-		model = style.New().WithFg(themeOrDefault(th).TextMuted).Func()(StatusNone)
-	}
-	return LabeledLines([]LabeledRow{
-		{"Model", []style.TextChunk{model}},
-		{"Context", []style.TextChunk{ContextValue(u, th)}},
-		{"Input", []style.TextChunk{style.Plain(FormatTokens(u.Input))}},
-		{"Output", []style.TextChunk{style.Plain(FormatTokens(u.Output))}},
-		{"Cache read", []style.TextChunk{style.Plain(FormatTokens(u.CacheRead))}},
-		{"Cache write", []style.TextChunk{style.Plain(FormatTokens(u.CacheWrite))}},
-		{"Cost", []style.TextChunk{style.Plain(FormatCost(u.Cost))}},
-		{"Worked", []style.TextChunk{style.Plain(FormatDuration(info.Worked))}},
-	}, usageLabelWidth, th)
-}
-
-// ShowUsage runs /usage: it shows the session's context, token use and cost
-// in a notice titled UsageTitle, as UsageLines lays them out.
-func (s *Service) ShowUsage() []UIEvent {
-	info := UsageInfo{Model: s.state.Model, Usage: s.SessionUsage(), Worked: s.SessionWorked()}
-	return s.AddNotice(Notice{Lines: UsageLines(info, nil), Title: UsageTitle})
-}
 
 // HelpTitle heads the notice /help shows.
 const HelpTitle = "Help"

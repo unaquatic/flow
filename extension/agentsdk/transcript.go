@@ -18,10 +18,9 @@ import (
 // maxProjectKey is the longest project key the CLI makes without a hash.
 const maxProjectKey = 200
 
-// ProjectKey returns the name of the folder, under the projects folder of
-// Claude Code's configuration directory, that holds the transcripts of the
-// conversations held in folder dir, as the CLI names it: PathKey of dir
-// made absolute, with its links resolved.
+// ProjectKey returns the folder name under the projects directory of the
+// configuration directory that holds transcripts of conversations in dir,
+// as claude names it: PathKey of dir made absolute, with links resolved.
 func ProjectKey(dir string) string {
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
@@ -70,8 +69,8 @@ func jsHash(units []uint16) string {
 	return strconv.FormatInt(v, 36)
 }
 
-// TranscriptEntry is one line of a transcript of Claude Code's: one message
-// of the conversation, linked to the one before it.
+// TranscriptEntry is one line of a transcript: one message of the
+// conversation, linked to the one before it.
 type TranscriptEntry struct {
 	// ParentUUID is the UUID of the entry before it, or nil for the first.
 	ParentUUID *string `json:"parentUuid"`

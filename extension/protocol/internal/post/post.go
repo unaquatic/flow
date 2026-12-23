@@ -31,7 +31,14 @@ func JSON(ctx context.Context, client *http.Client, name, url string, header htt
 	}
 	maps.Copy(req.Header, header)
 	req.Header.Set("Content-Type", "application/json")
+	return Do(client, name, req)
+}
 
+// Do sends req, for the provider named name, and returns the response,
+// whose body the caller closes. A request that cannot be sent fails with a
+// *agent.RequestError, and a response other than 200 OK with a
+// *agent.ResponseError, whose body Do reads and closes.
+func Do(client *http.Client, name string, req *http.Request) (*http.Response, error) {
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, &agent.RequestError{Err: err}

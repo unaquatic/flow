@@ -210,10 +210,20 @@ type EventIndicatorShow struct {
 	Working bool
 	// Elapsed is how long the turn in progress has taken, when Working.
 	Elapsed time.Duration
+	// Loading reports that Text tells of what the UI reads in the
+	// background, such as the usage /usage reads, before which a marker
+	// blinks, as it does before a run's time, until EventLoadingHide hides
+	// the indicator.
+	Loading bool
 }
 
 // EventIndicatorHide dismisses the status indicator.
 type EventIndicatorHide struct{}
+
+// EventLoadingHide hides the indicator while it shows what
+// EventIndicatorShow.Loading marks, and leaves it as it is otherwise, as
+// when the time of a run or an error took its place since.
+type EventLoadingHide struct{}
 
 // EventInlineModeSet switches the renderer between inline and alternate-screen
 // rendering.
@@ -248,6 +258,11 @@ type EventUndoRequested struct{}
 // EventRedoRequested asks the UI to move forward one turn, with the same
 // deferred result as EventUndoRequested.
 type EventRedoRequested struct{}
+
+// EventUsageRequested asks the UI to read the subscription usage of every
+// provider. The UI reads it off the event loop, since the providers answer
+// over the network, so the notice that shows it arrives later.
+type EventUsageRequested struct{}
 
 // EventTreeShow draws the session tree at the top of the input box, whose
 // text searches it.
@@ -438,12 +453,14 @@ func (EventBannerUpdate) uiEvent()         {}
 func (EventBannerHide) uiEvent()           {}
 func (EventIndicatorShow) uiEvent()        {}
 func (EventIndicatorHide) uiEvent()        {}
+func (EventLoadingHide) uiEvent()          {}
 func (EventInlineModeSet) uiEvent()        {}
 func (EventQueueChanged) uiEvent()         {}
 func (EventTitleSet) uiEvent()             {}
 func (EventProgressSet) uiEvent()          {}
 func (EventUndoRequested) uiEvent()        {}
 func (EventRedoRequested) uiEvent()        {}
+func (EventUsageRequested) uiEvent()       {}
 func (EventTreeShow) uiEvent()             {}
 func (EventTreeMoveRequested) uiEvent()    {}
 func (EventToolsExpandedSet) uiEvent()     {}

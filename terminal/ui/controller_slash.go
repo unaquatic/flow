@@ -94,8 +94,7 @@ var SlashCommandGroups = [][]SlashCommand{
 		{Name: CommandModel, Desc: "Switch the model and effort", Run: (*Service).ShowModelMenu},
 		{Name: CommandStatus, Aliases: []Command{"info"},
 			Desc: "Show the version and session info", Run: (*Service).ShowInfo},
-		{Name: CommandUsage, Aliases: []Command{"context"},
-			Desc: "Show context, tokens and cost", Run: (*Service).ShowUsage},
+		{Name: CommandUsage, Desc: "Show subscription limits", Run: (*Service).RequestUsage},
 	},
 	{
 		{Name: CommandUndo, Desc: "Move the workspace back one turn", Run: (*Service).HandleUndo},
@@ -218,8 +217,8 @@ func (s *Service) SlashMenuItems(query string) []widget.SelectItem {
 // MatchSlashCommands returns the slash commands among cmds that query matches
 // by name or by alias, best first as [RankByName] ranks them. A command is
 // ranked by its best match; on a tie a match by name comes before one by
-// alias, and then the command's place in cmds decides, so that "/con" offers
-// /continue and /config ahead of /usage, which "context" names.
+// alias, and then the command's place in cmds decides, so that "/s" offers
+// /status ahead of /resume, which "session" names.
 func MatchSlashCommands(cmds []SlashCommand, query string) []SlashCommand {
 	type named struct {
 		cmd  SlashCommand

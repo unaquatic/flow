@@ -119,19 +119,6 @@ var labelEfforts = []agent.ReasoningEffort{
 	agent.EffortHigh, agent.EffortXHigh, agent.EffortMax,
 }
 
-// ModelName returns model, a variant in "provider/model:option:effort"
-// format, as the /usage notice shows it: without its provider, and with a space in place of the colon before its
-// reasoning effort, such as "model-a:fast medium". A colon before
-// anything else is part of the model ID, as in a fine-tuned model's, and
-// stays.
-func ModelName(model string) string {
-	_, ref := agent.ParseModel(model)
-	if name, effort := SplitEffort(ref); effort != "" {
-		return name + " " + string(effort)
-	}
-	return ref
-}
-
 // SplitEffort returns ref, a variant without its provider in
 // "model:option:effort" form, apart from the reasoning effort it ends in,
 // such as "model-a:fast" and "medium" of "model-a:fast:medium", or ref whole

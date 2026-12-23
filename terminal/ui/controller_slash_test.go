@@ -95,15 +95,15 @@ func TestSlashMenuBestMatch(t *testing.T) {
 		{name: "exact", text: "/status", want: CommandStatus},
 		{name: "upper case", text: "/Status", want: CommandStatus},
 		{name: "prefix", text: "/conf", want: CommandConfig},
-		// A name ranks ahead of an alias that matches as well: "context" names /usage.
-		{name: "name before alias", text: "/con", want: CommandContinue},
+		// A name ranks ahead of an alias that matches as well, though the
+		// alias's command comes first in the menu: "session" names /resume.
+		{name: "name before alias", text: "/s", want: CommandStatus},
 		{name: "alias prefix", text: "/set", want: CommandConfig},
 		{name: "subsequence", text: "/chk", want: CommandCheckout},
 		{name: "alias subsequence", text: "/tr", want: CommandCheckout},
 		{name: "subsequence fewer skips", text: "/sts", want: CommandStatus},
 		{name: "subsequence vowels dropped", text: "/mdl", want: CommandModel},
 		{name: "prefix export", text: "/exp", want: CommandExport},
-		{name: "alias context", text: "/ctx", want: CommandUsage},
 		{name: "subsequence short", text: "/qt", want: CommandQuit},
 		{name: "missing letter", text: "/chekout", want: CommandCheckout},
 		{name: "swapped letters", text: "/lgoin", want: CommandLogin},
@@ -345,8 +345,7 @@ func TestSlashAliases(t *testing.T) {
 	}
 	for alias, want := range map[Command]Command{
 		"session": CommandResume, "history": CommandResume, "clear": CommandNew, "info": CommandStatus,
-		"settings": CommandConfig, "auth": CommandLogin, "exit": CommandQuit, "context": CommandUsage,
-		"tree": CommandCheckout,
+		"settings": CommandConfig, "auth": CommandLogin, "exit": CommandQuit, "tree": CommandCheckout,
 	} {
 		if seen[alias] != want {
 			t.Errorf("alias %q runs %q, want %s", alias, seen[alias], want)
@@ -361,7 +360,6 @@ func TestSlashMenuFindsAliases(t *testing.T) {
 	s := &Service{state: &UIState{}}
 	for query, want := range map[string]Command{
 		"hist": CommandResume, "session": CommandResume, "clear": CommandNew, "exit": CommandQuit, "settings": CommandConfig,
-		"context": CommandUsage,
 	} {
 		opts := s.SlashMenuItems(query)
 		if len(opts) == 0 {

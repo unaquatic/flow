@@ -725,6 +725,9 @@ type UIState struct {
 	// Working reports whether the indicator shows how long the turn in
 	// progress has taken, which Service.TickIndicator keeps current.
 	Working bool
+	// UsageLoading reports that /usage is reading the usage of the
+	// providers' subscriptions, which another /usage meanwhile leaves be.
+	UsageLoading bool
 
 	// StatusContent is the text displayed in the status line.
 	StatusContent style.StyledText

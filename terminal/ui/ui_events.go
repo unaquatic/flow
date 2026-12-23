@@ -47,6 +47,8 @@ func (ui *UI) ProcessEvent(evt UIEvent) {
 		ui.OnIndicatorShow(e)
 	case EventIndicatorHide:
 		ui.OnIndicatorHide(e)
+	case EventLoadingHide:
+		ui.OnLoadingHide(e)
 	case EventInlineModeSet:
 		ui.OnInlineModeSet(e)
 	case EventQueueChanged:
@@ -59,6 +61,8 @@ func (ui *UI) ProcessEvent(evt UIEvent) {
 		ui.OnUndoRequested(e)
 	case EventRedoRequested:
 		ui.OnRedoRequested(e)
+	case EventUsageRequested:
+		ui.OnUsageRequested(e)
 	case EventTreeShow:
 		ui.OnTreeShow(e)
 	case EventTreeMoveRequested:
@@ -292,6 +296,10 @@ func (ui *UI) OnUndoRequested(EventUndoRequested) { ui.RequestUndo() }
 // OnRedoRequested starts a move forward one turn off the event loop.
 func (ui *UI) OnRedoRequested(EventRedoRequested) { ui.RequestRedo() }
 
+// OnUsageRequested reads the subscription usage of every provider off the
+// event loop, and shows it once read.
+func (ui *UI) OnUsageRequested(EventUsageRequested) { ui.RequestUsage() }
+
 // OnTreeShow draws the session tree at the top of the input box.
 func (ui *UI) OnTreeShow(e EventTreeShow) { ui.ShowTree(e.Tree) }
 
@@ -308,6 +316,9 @@ func (ui *UI) OnIndicatorShow(e EventIndicatorShow) { ui.ShowIndicator(e) }
 
 // OnIndicatorHide dismisses the indicator.
 func (ui *UI) OnIndicatorHide(EventIndicatorHide) { ui.HideIndicator() }
+
+// OnLoadingHide dismisses the indicator while it shows a loading.
+func (ui *UI) OnLoadingHide(EventLoadingHide) { ui.HideLoading() }
 
 // OnSlashMenuShow inserts the command menu into the input box.
 func (ui *UI) OnSlashMenuShow(e EventSlashMenuShow) { ui.ShowSlashMenu(e.Items) }

@@ -26,7 +26,7 @@ import (
 
 // ErrCLINotFound reports that the claude command is not installed, or not
 // where flow looks for it.
-var ErrCLINotFound = errors.New("claude command not found: install Claude Code (https://claude.com/claude-code), or set " + config.EnvClaudePath + " to its path")
+var ErrCLINotFound = errors.New("claude command not found: install it from https://claude.com/claude-code, or set " + config.EnvClaudePath + " to its path")
 
 // The defaults of Options.
 const (
@@ -46,9 +46,10 @@ const (
 // session.
 const ProcessesPerConversation = 2
 
-// Options configures the processes of Sessions. The zero Options runs the
-// claude command that CLI finds, in the current directory, with the
-// process's environment.
+// Options configures the processes of Sessions, and where the provider
+// reads the login their requests go with, as ReadLogin reads it. The zero
+// Options runs the claude command that CLI finds, in the current directory,
+// with the process's environment.
 type Options struct {
 	// Command is the path of the claude command. Empty finds it as CLI
 	// does.
@@ -62,9 +63,8 @@ type Options struct {
 	Dir string
 	// Environ is the environment of the processes. Nil is the process's.
 	Environ []string
-	// ConfigDir is Claude Code's configuration directory, which holds the
-	// transcripts the CLI resumes. Empty is the CLAUDE_CONFIG_DIR of
-	// Environ, or else ~/.claude.
+	// ConfigDir holds the transcripts that the claude command resumes.
+	// Empty is the CLAUDE_CONFIG_DIR of Environ, or else ~/.claude.
 	ConfigDir string
 	// IdleTimeout is how long a process waits for the next turn of its
 	// conversation. Zero is DefaultIdleTimeout.
@@ -75,6 +75,12 @@ type Options struct {
 	// StartTimeout is how long a process may take to start. Zero is
 	// DefaultStartTimeout.
 	StartTimeout time.Duration
+	// Keychain reads the secret of the macOS Keychain item of a service,
+	// reporting fs.ErrNotExist when there is none. Nil is ReadKeychain.
+	Keychain func(ctx context.Context, service string) ([]byte, error)
+	// UsageURL is the endpoint that reports the usage of the login's
+	// subscription. Empty is codeflow.UsageURL.
+	UsageURL string
 }
 
 // environ returns the environment of the processes.
@@ -95,8 +101,7 @@ func (o Options) getenv(name string) string {
 	return ""
 }
 
-// configDir returns Claude Code's configuration directory, as ConfigDir
-// says.
+// configDir returns ConfigDir, or the directory claude uses by default.
 func (o Options) configDir() string {
 	if o.ConfigDir != "" {
 		return o.ConfigDir
@@ -107,9 +112,9 @@ func (o Options) configDir() string {
 	return filepath.Join(homeDir(), ".claude")
 }
 
-// CLI returns the path of the claude command: Command, or else the path
-// that config.EnvClaudePath sets, or else claude on the PATH, or else where
-// Claude Code's installers put it. It fails with ErrCLINotFound.
+// CLI returns the path of the claude command: Command, or else
+// config.EnvClaudePath, or else claude on the PATH, or else its usual
+// install location. It fails with ErrCLINotFound.
 func (o Options) CLI() (string, error) {
 	if o.Command != "" {
 		return o.Command, nil

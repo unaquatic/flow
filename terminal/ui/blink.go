@@ -32,7 +32,8 @@ func BlinkOff(start, now time.Time) bool {
 // PartBox.Blinks tells, and those of the text a reply is writing.
 type Blink struct {
 	// On reports that the markers blink: while the indicator shows the time
-	// of a run in progress. AnimateBlink reads it off the event loop.
+	// of a run in progress, or a loading, as EventIndicatorShow.Loading
+	// marks it. AnimateBlink reads it off the event loop.
 	On atomic.Bool
 	// Start is when the markers started blinking.
 	Start time.Time

@@ -1,12 +1,13 @@
 // Package agentsdk is the extension that gives flow the provider
-// claude-agent-sdk, which runs the Claude models through Claude Code's
-// claude command, as the Claude Agent SDK runs it, so that their requests
-// go with the login of Claude Code rather than an API key of flow's own. It
-// plugs into flow at one of the points package extension describes:
+// claude-agent-sdk. It runs SourceProvider's models through the claude
+// command, as the Agent SDK does, so requests use claude's own login
+// instead of an API key of flow's own. It plugs into flow at one of the
+// points package extension describes:
 //
 //   - Behaviour: it adds the provider to the catalog, with the models of the
 //     catalog's provider SourceProvider, through extension.CatalogHook, and
-//     makes it through extension.DialHook.
+//     makes it through extension.DialHook. The provider reports subscription
+//     usage for claude's login, as agent.UsageProvider says.
 //
 // The command runs as the SDK runs it: one process for each conversation,
 // which reads the turns of the conversation on its standard input and
@@ -20,7 +21,7 @@
 // A request whose history does not go on from what a process of its
 // conversation holds, as after an undo, a branch, a change of the system
 // prompt or the tools, or a restart of flow, starts a new process, which
-// resumes the history from a transcript of Claude Code's, as Sessions
+// resumes the history from a transcript that claude wrote, as Sessions
 // describes.
 package agentsdk
 
@@ -113,8 +114,8 @@ func (e *Extension) Catalog(c *gateway.Catalog) *gateway.Catalog {
 }
 
 // Dial returns the provider of endpoint ep for provider t, and reports
-// whether ep is one of Format. az is not used: the CLI authorizes its
-// requests with Claude Code's own login.
+// whether ep is one of Format. az is not used: the claude command
+// authorizes its own requests with its own login.
 func (e *Extension) Dial(t agent.ProviderID, ep gateway.Endpoint, _ agent.Authorizer) (agent.Provider, bool) {
 	if ep.Format != Format {
 		return nil, false
@@ -123,7 +124,8 @@ func (e *Extension) Dial(t agent.ProviderID, ep gateway.Endpoint, _ agent.Author
 }
 
 // Provider is the provider whose models run through the CLI. It
-// implements agent.AmbientProvider: the CLI's own login authorizes it.
+// implements agent.AmbientProvider: the CLI's own login authorizes it, and
+// agent.UsageProvider, which reports that login's subscription usage.
 type Provider struct {
 	// ID is the provider's catalog ID.
 	ID agent.ProviderID
