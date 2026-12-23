@@ -495,13 +495,14 @@ func onOff(on bool) string {
 	return "Off"
 }
 
-// StartScript starts script, which name names in a toast when it cannot start,
-// as when the session has an operation in progress. The run is stored and
+// StartScript starts script, which name, in lower case, names in an error
+// toast when it cannot start, as when the session has an operation in
+// progress. The run is stored and
 // shown like any other: the indicator shows the time it has taken, and the
 // keys that act on it.
 func (s *Service) StartScript(name string, script app.Script) []UIEvent {
 	if err := s.StartRun(func(sess app.Session) error { return sess.Play(script) }); err != nil {
-		return s.ShowToast(fmt.Sprintf("%s failed: %v", name, err))
+		return s.ShowErrorToast(fmt.Sprintf("%s failed: %v", name, err))
 	}
 	return slices.Concat(s.ResetError(), s.ShowIndicator(""))
 }

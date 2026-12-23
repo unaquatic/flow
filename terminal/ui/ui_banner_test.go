@@ -222,8 +222,8 @@ func TestBannerArrowsChangeSetting(t *testing.T) {
 // TestBannerTabAsksCustomModel checks that Tab in a menu that takes a custom
 // entry, as the model menu does, closes the menu and leaves the input empty
 // with CustomModelPlaceholder as its hint, and that Escape then cancels the
-// question and takes the hint away. Tab in a menu without one goes to the
-// input.
+// question and takes the hint away, without a notice. Tab in a menu without
+// one goes to the input.
 func TestBannerTabAsksCustomModel(t *testing.T) {
 	ui := newBannerTestUI(t)
 	items := []MenuItem{{Name: "model-a", Hint: "[provider-a]"}}
@@ -244,6 +244,9 @@ func TestBannerTabAsksCustomModel(t *testing.T) {
 	ui.HandleKey(&input.KeyEvent{Name: input.KeyEscape})
 	if hint, _ := ui.input.EditSurface().PlaceholderText(); hint != "" || ui.service.state.Prompt != nil {
 		t.Errorf("after escape: hint %q, prompt %v; want neither", hint, ui.service.state.Prompt)
+	}
+	if got := ui.service.Messages(); len(got) != 0 {
+		t.Errorf("after escape: transcript = %+v, want no notice", got)
 	}
 
 	ui.Apply(ui.service.ShowSearchMenu(&SearchMenu{Items: func() []MenuItem { return items }}))

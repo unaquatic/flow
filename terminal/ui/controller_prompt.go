@@ -46,10 +46,11 @@ func (s *Service) AnswerPrompt(text string) []UIEvent {
 	return slices.Concat(s.ClearInput(), s.SetStatus(StatusHintStyled()), []UIEvent{EventInputHintChanged{}}, p.Submit(strings.TrimSpace(text)))
 }
 
-// CancelPrompt closes the open question without an answer.
+// CancelPrompt closes the open question without an answer, and adds no
+// notice to the transcript.
 func (s *Service) CancelPrompt() []UIEvent {
 	s.state.Prompt = nil
-	return slices.Concat(s.ClearInput(), s.SetStatus(StatusHintStyled()), []UIEvent{EventInputHintChanged{}}, s.ShowToast("Cancelled."))
+	return slices.Concat(s.ClearInput(), s.SetStatus(StatusHintStyled()), []UIEvent{EventInputHintChanged{}})
 }
 
 // InputHint returns the hint the input shows while it is empty at now:

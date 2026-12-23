@@ -56,5 +56,5 @@ func (s *Service) persisted(err error) []UIEvent {
 		return nil
 	}
 	slog.Warn("save settings", "err", err)
-	return s.ShowToast(fmt.Sprintf("Saving settings failed: %v", err))
+	return s.ShowErrorToast(fmt.Sprintf("saving settings failed: %v", err))
 }

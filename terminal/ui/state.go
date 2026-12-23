@@ -98,6 +98,11 @@ type Notice struct {
 	// such as "Status" over the session info. Without one, the notice's
 	// first line heads it.
 	Title string
+	// Error marks Text as an error, such as "export failed: permission
+	// denied", which shows as the indicator shows a run's: after
+	// IndicatorErrorTitle, which is in the theme's Danger, as the marker is.
+	// Text starts in lower case, since it follows the title.
+	Error bool
 }
 
 // NoticeSurface is what a notice shows on.

@@ -48,7 +48,7 @@ func (q *queueTest) until(want app.EventType) app.Event {
 // startDemo starts the demo and applies events until it has started.
 func (q *queueTest) startDemo() {
 	q.t.Helper()
-	q.s.StartScript("Demo", demo.Script())
+	q.s.StartScript("demo", demo.Script())
 	if !q.s.Streaming() {
 		q.t.Fatal("the demo did not start")
 	}
@@ -104,7 +104,7 @@ func TestQueue_SendsWhenTheRunEnds(t *testing.T) {
 // keys into the footer, until it ends.
 func TestDemoShowsTheRun(t *testing.T) {
 	q := newQueueTest(t)
-	out := q.s.StartScript("Demo", demo.Script())
+	out := q.s.StartScript("demo", demo.Script())
 	shown := slices.ContainsFunc(out, func(ev UIEvent) bool {
 		e, ok := ev.(EventIndicatorShow)
 		return ok && strings.HasPrefix(e.Text, "Working [")

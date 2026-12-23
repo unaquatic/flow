@@ -55,7 +55,8 @@ func (ui *UI) SyncWorkingIndicator() {
 // with in the indicator: the theme's Danger.
 func (ui *UI) ErrorFg() style.Color { return themeOrDefault(ui.theme).Danger }
 
-// IndicatorErrorTitle starts the line of an error in the indicator.
+// IndicatorErrorTitle starts the line of an error in the indicator, under a
+// reply, and in a notice.
 const IndicatorErrorTitle = "Error"
 
 // IndicatorText returns the line the indicator shows for e: its text, in the

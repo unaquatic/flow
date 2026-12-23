@@ -154,5 +154,5 @@ func ShowMessageError(s *ui.Service) []ui.UIEvent {
 // StartStream plays the demo session, as demo.Script gives it, stored and
 // shown like any other run.
 func StartStream(s *ui.Service) []ui.UIEvent {
-	return s.StartScript("Demo", demo.Script())
+	return s.StartScript("demo", demo.Script())
 }

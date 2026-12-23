@@ -14,7 +14,7 @@ const apiKeyName = "API key"
 // the login banner.
 func (s *Service) StartLogin(pt agent.ProviderID, method agent.LoginMethod) []UIEvent {
 	if _, err := s.app.Accounts().StartLogin(pt, "", method); err != nil {
-		return s.ShowToast(fmt.Sprintf("Login to %s failed: %v", s.ProviderName(pt), err))
+		return s.ShowErrorToast(s.LoginFailedPrefix(pt) + err.Error())
 	}
 	s.OpenBanner(LoginBanner)
 	s.state.Prompt = nil
@@ -122,7 +122,7 @@ func (s *Service) AskKey(pt agent.ProviderID) []UIEvent {
 // account active. The key is not sent to the model.
 func (s *Service) SubmitKey(pt agent.ProviderID, key string) []UIEvent {
 	if _, err := s.app.Accounts().SetKey(s.ctx, pt, "", agent.APIKey(key)); err != nil {
-		return s.ShowToast(fmt.Sprintf("Saving the API key failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("saving the API key failed: %v", err))
 	}
 	return s.ShowToast("API key saved")
 }
@@ -141,15 +141,15 @@ func (s *Service) SettleLogin(text string) []UIEvent {
 // LoginFailedPrefix, such as "login to Provider A failed: token endpoint
 // error (401)" over the body the endpoint answered with.
 // While a run is in progress, whose time the indicator shows, it reports the
-// error in the transcript instead, on one line, as SettleLogin does.
+// error in the transcript instead, on one line, as ShowErrorToast does.
 func (s *Service) FailLogin(e app.EventLoginFailed) []UIEvent {
-	prefix := s.LoginFailedPrefix(e.Provider)
-	if s.Streaming() {
-		return s.SettleLogin(prefix + e.Error.Message)
-	}
 	var out []UIEvent
 	if s.state.Banner == LoginBanner {
 		out = s.CancelBanner()
+	}
+	prefix := s.LoginFailedPrefix(e.Provider)
+	if s.Streaming() {
+		return append(out, s.ShowErrorToast(prefix+e.Error.Message)...)
 	}
 	s.state.Working = false
 	ind := ErrorIndicator(e.Error)
@@ -158,7 +158,7 @@ func (s *Service) FailLogin(e app.EventLoginFailed) []UIEvent {
 }
 
 // LoginFailedPrefix returns what heads the error of a failed login to pt,
-// after the indicator's Error label, such as "login to Provider A failed: ".
+// after IndicatorErrorTitle, such as "login to Provider A failed: ".
 func (s *Service) LoginFailedPrefix(pt agent.ProviderID) string {
 	return fmt.Sprintf("login to %s failed: ", s.ProviderName(pt))
 }

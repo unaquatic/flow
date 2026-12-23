@@ -487,6 +487,32 @@ func TestApplyManualLoginPrompt(t *testing.T) {
 	}
 }
 
+// TestFailLogin checks that a failed login closes the login banner and shows
+// the same error in the indicator, or, while a run is in progress, in a
+// notice.
+func TestFailLogin(t *testing.T) {
+	const text = "login to Provider A failed: boom"
+	tests := []struct {
+		name    string
+		running bool
+		want    UIEvent
+	}{
+		{name: "idle", want: EventIndicatorShow{Text: text, Error: true}},
+		{name: "during a run", running: true, want: noticeAdded(Notice{Text: text, Error: true})},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _ := newTestService(t)
+			s.OpenBanner(LoginBanner)
+			s.state.Running = tt.running
+			got := s.FailLogin(app.EventLoginFailed{Provider: providerA, Error: app.Error{Message: "boom"}})
+			if want := []UIEvent{EventBannerHide{}, tt.want}; !sameEvents(got, want) {
+				t.Errorf("events = %#v, want %#v", got, want)
+			}
+		})
+	}
+}
+
 func TestSettleLogin(t *testing.T) {
 	t.Run("login banner", func(t *testing.T) {
 		state := &UIState{Banner: LoginBanner}

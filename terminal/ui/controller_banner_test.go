@@ -465,7 +465,7 @@ func TestSettingsPersistFailure(t *testing.T) {
 	} {
 		toasts := 0
 		for _, ev := range out {
-			if toast, ok := toastOf(ev); ok && toast.Text == "Saving settings failed: disk full" {
+			if toast, ok := toastOf(ev); ok && toast.Error && toast.Text == "saving settings failed: disk full" {
 				toasts++
 			}
 		}

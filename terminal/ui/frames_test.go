@@ -298,6 +298,18 @@ func TestTranscriptFrames(t *testing.T) {
 			ui.AddNotice(Notice{Text: "Chat cleared"})
 			ui.AddNotice(Notice{Text: "Nothing to undo"})
 		}},
+		// A command that failed says so after Error, which is in the danger
+		// color, as its marker is, and the rest dim, as in the indicator.
+		{name: "notice_error", w: 56, h: 6, add: func(ui *UI) {
+			ui.AddNotice(Notice{Text: "Chat cleared"})
+			ui.Apply(ui.service.ShowErrorToast("export failed: permission denied"))
+		}},
+		// Another marker shape leaves each marker its color.
+		{name: "notice_error_marker", w: 56, h: 6, add: func(ui *UI) {
+			ui.AddNotice(Notice{Text: "Chat cleared"})
+			ui.Apply(ui.service.ShowErrorToast("export failed: permission denied"))
+			ui.SetMarkerShape(MarkerBlock)
+		}},
 		{name: "user_message", h: 4, add: func(ui *UI) {
 			ui.AddMessage(userText("u1", "Run the tests"))
 		}},

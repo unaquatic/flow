@@ -523,7 +523,7 @@ func (s *Service) SubmitQuestion() []UIEvent {
 	err := s.app.Session(f.Session).Answer(f.Request.ID, slices.Clone(f.Answers))
 	out := s.CloseQuestion()
 	if err != nil {
-		out = append(out, s.ShowToast(fmt.Sprintf("Answer not sent: %v", err))...)
+		out = append(out, s.ShowErrorToast(fmt.Sprintf("answer not sent: %v", err))...)
 	}
 	return out
 }
