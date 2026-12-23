@@ -181,7 +181,7 @@ func TestCommandsWhileStreaming(t *testing.T) {
 				step := tt.step(t, a)
 				s.NewSession()
 				sess := a.Session(s.SessionID())
-				s.StartScript("Demo", demo.Script())
+				s.StartScript("demo", demo.Script())
 				synctest.Wait()
 				if !s.Streaming() {
 					t.Fatal("the demo is not streaming")

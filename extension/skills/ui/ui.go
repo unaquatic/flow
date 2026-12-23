@@ -81,7 +81,7 @@ func SkillCommand(sk skills.Skill) ui.SlashCommand {
 		p := ui.QueuedPrompt{Command: name, Args: args}
 		b, err := skills.NewBlock(sk, args)
 		if err != nil {
-			return slices.Concat(s.SetInput(p.Typed()), s.ShowToast(fmt.Sprintf("Skill %s: %v", sk.Name, err)))
+			return slices.Concat(s.SetInput(p.Typed()), s.ShowErrorToast(fmt.Sprintf("skill %s: %v", sk.Name, err)))
 		}
 		p.Text = b.Text()
 		return slices.Concat(s.Enqueue(p), s.SendQueued())
@@ -121,7 +121,7 @@ func (e *Extension) MenuItems(s *ui.Service) []ui.MenuItem {
 			Choose: s.Closing(func() []ui.UIEvent {
 				b, err := skills.NewBlock(sk, "")
 				if err != nil {
-					return s.ShowToast(fmt.Sprintf("Skill %s: %v", sk.Name, err))
+					return s.ShowErrorToast(fmt.Sprintf("skill %s: %v", sk.Name, err))
 				}
 				return s.SetInput(b.Text() + "\n\n")
 			}),

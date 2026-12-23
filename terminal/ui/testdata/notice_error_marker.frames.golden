@@ -1,0 +1,27 @@
+=== text ===
+|  Chat cleared                                          |
+|                                                        |
+|  Error export failed: permission denied                |
+|                                                        |
+|                                                        |
+|                                                        |
+=== fg ===
+|  AAAA AAAAAAA                                          |
+|                                                        |
+|  BBBBB CCCCCC CCCCCCC CCCCCCCCCC CCCCCC                |
+|                                                        |
+|                                                        |
+|                                                        |
+=== bg ===
+|░                                                       |
+|                                                        |
+|▒                                                       |
+|                                                        |
+|                                                        |
+|                                                        |
+=== legend ===
+A #e6e6e6
+B #ff7c78
+C #8a8a8a
+░ #e6e6e6
+▒ #ff7c78

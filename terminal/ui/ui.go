@@ -94,7 +94,7 @@ type UI struct {
 	inputFills []func(style.Color)
 	// noticeMarkers head the notices of the transcript that NewNoticeBarRow
 	// makes, so that /config restyles them.
-	noticeMarkers []*widget.Text
+	noticeMarkers []NoticeMarker
 	// indicatorRow lays out indicatorMarker and indicatorLabel on a row
 	// inside indicatorBox.
 	indicatorRow *widget.Box

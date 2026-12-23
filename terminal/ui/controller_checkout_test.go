@@ -97,6 +97,31 @@ func TestCompleteUndoRedo(t *testing.T) {
 	}
 }
 
+// TestUndoRedoErrors checks that an undo or redo that failed shows an error,
+// and that one with nothing to move over says so in a plain notice.
+func TestUndoRedoErrors(t *testing.T) {
+	busy := errors.New("session busy")
+	tests := []struct {
+		name     string
+		complete func(*Service, app.MoveResult, error) []UIEvent
+		err      error
+		want     Notice
+	}{
+		{"undo failed", (*Service).CompleteUndo, busy, Notice{Text: "undo failed: session busy", Error: true}},
+		{"redo failed", (*Service).CompleteRedo, busy, Notice{Text: "redo failed: session busy", Error: true}},
+		{"nothing to undo", (*Service).CompleteUndo, app.ErrNothingToUndo, Notice{Text: "Nothing to undo"}},
+		{"nothing to redo", (*Service).CompleteRedo, app.ErrNothingToRedo, Notice{Text: "Nothing to redo"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := &Service{state: &UIState{}}
+			if got, want := tt.complete(s, app.MoveResult{}, tt.err), []UIEvent{noticeAdded(tt.want)}; !sameEvents(got, want) {
+				t.Errorf("events = %#v, want %#v", got, want)
+			}
+		})
+	}
+}
+
 // TestUndoPutsPromptBack checks that an undo puts the text of the latest
 // prompt, which it moves back over, in the input once it succeeds, its text
 // parts a blank line apart and without its files, passing over the reply and

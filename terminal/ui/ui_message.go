@@ -161,7 +161,7 @@ func (ui *UI) SetMarkerShape(m MarkerShape) {
 		StyleMarker(ui.indicatorMarker, m, ui.IndicatorMarkerFg())
 	}
 	for _, marker := range ui.noticeMarkers {
-		StyleMarker(marker, m, titleFg)
+		StyleMarker(marker.Text, m, marker.Fg)
 	}
 	ui.RepaintEdgeMarks()
 	ui.ShowStatusMarker()
@@ -315,7 +315,11 @@ func (ui *UI) AddNotice(notices ...Notice) {
 func (ui *UI) NewNoticeRow(n Notice) *widget.Box {
 	lines := n.Lines
 	if len(lines) == 0 && n.Text != "" {
-		lines = []style.StyledText{style.NewStyledText(style.Plain(n.Text))}
+		line := style.NewStyledText(style.Plain(n.Text))
+		if n.Error {
+			line = IndicatorText(EventIndicatorShow{Text: n.Text, Error: true}, ui.ErrorFg())
+		}
+		lines = []style.StyledText{line}
 	}
 	content := JoinStyledLines(lines)
 	if len(lines) == 0 || (n.Surface != NoticeCanvas && len(content.Chunks) == 0) {
@@ -332,12 +336,21 @@ func (ui *UI) NewNoticeRow(n Notice) *widget.Box {
 	return ui.NewNoticeBarRow(id, n, lines)
 }
 
+// NoticeMarker is the marker that heads a notice of the transcript, and the
+// color it shows in.
+type NoticeMarker struct {
+	// Text is the marker, as NewMarker makes it.
+	Text *widget.Text
+	// Fg is the marker's color, which it keeps in every marker shape.
+	Fg style.Color
+}
+
 // NewNoticeBarRow returns the row, with id, that shows lines, those of n, as
 // PromptBar shows a prompt: on the canvas, with no padding above or below,
 // inset by PaddingX at the sides like the prose. Its header starts with a
 // marker in its left padding, in the marker shape /config sets and in
-// titleFg, the color of the header it heads, and then n's Title, or without
-// one the first of lines.
+// titleFg, the color of the header it heads, or in ErrorFg for an error, and
+// then n's Title, or without one the first of lines.
 // The other lines follow under the header, unmarked. A blank row follows
 // it.
 func (ui *UI) NewNoticeBarRow(id string, n Notice, lines []style.StyledText) *widget.Box {
@@ -346,8 +359,12 @@ func (ui *UI) NewNoticeBarRow(id string, n Notice, lines []style.StyledText) *wi
 	if n.Title == "" {
 		header, body = lines[0], lines[1:]
 	}
-	marker := NewMarker(st.MarkerShape, titleFg)
-	ui.noticeMarkers = append(ui.noticeMarkers, marker)
+	fg := titleFg
+	if n.Error {
+		fg = ui.ErrorFg()
+	}
+	marker := NewMarker(st.MarkerShape, fg)
+	ui.noticeMarkers = append(ui.noticeMarkers, NoticeMarker{Text: marker, Fg: fg})
 	// The marker fills the left padding with the gap after it, so that the
 	// header starts where the lines under it do.
 	headerRow := widget.NewBox(

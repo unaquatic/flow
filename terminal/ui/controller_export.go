@@ -55,7 +55,7 @@ func (s *Service) HandleCopy() []UIEvent {
 // the failure to send it to the terminal, or nil.
 func (s *Service) CompleteCopy(err error) []UIEvent {
 	if err != nil {
-		return s.ShowToast(fmt.Sprintf("Copy failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("copy failed: %v", err))
 	}
 	return s.ShowToast("Copied the last reply to the clipboard")
 }
@@ -81,7 +81,7 @@ func (s *Service) HandleExport() []UIEvent {
 	}
 	path := filepath.Join(s.app.WorkingDir(), ExportName(id))
 	if err := os.WriteFile(path, []byte(TranscriptMarkdown(title, s.state.Messages, s.Extensions)), 0o644); err != nil {
-		return s.ShowToast(fmt.Sprintf("Export failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("export failed: %v", err))
 	}
 	return s.ShowKeywordToast("Exported the chat to ", RelPathForToast(path), "")
 }

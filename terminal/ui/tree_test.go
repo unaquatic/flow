@@ -593,7 +593,7 @@ func TestCompleteTreeMove(t *testing.T) {
 		// wrong place.
 		{
 			name: "failed", event: edit, err: snapshot.ErrDisabled,
-			want: []UIEvent{noticeAdded(Notice{Text: "tree move failed: snapshots are disabled"})},
+			want: []UIEvent{noticeAdded(Notice{Text: "tree move failed: snapshots are disabled", Error: true})},
 		},
 	}
 	for _, tt := range tests {

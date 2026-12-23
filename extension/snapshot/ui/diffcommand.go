@@ -33,7 +33,7 @@ func (e *Extension) ShowDiff(s *ui.Service) []ui.UIEvent {
 		var err error
 		if patch, err = e.Patch(from, to); err != nil {
 			slog.Warn("diff command", "from", from, "to", to, "err", err)
-			return s.ShowToast("Reading the changes failed: " + err.Error())
+			return s.ShowErrorToast("reading the changes failed: " + err.Error())
 		}
 	}
 	return s.AddNotice(ui.Notice{Lines: DiffNotice(SplitPatch(patch))})

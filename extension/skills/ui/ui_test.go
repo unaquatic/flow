@@ -105,7 +105,7 @@ func TestSkillCommandWithoutFile(t *testing.T) {
 	}
 	toast := func(e ui.UIEvent) bool {
 		m, ok := e.(ui.EventMessageAdded)
-		return ok && m.Msg.Notice != nil && strings.HasPrefix(m.Msg.Notice.Text, "Skill review: ")
+		return ok && m.Msg.Notice != nil && m.Msg.Notice.Error && strings.HasPrefix(m.Msg.Notice.Text, "skill review: ")
 	}
 	if !slices.ContainsFunc(out, toast) {
 		t.Errorf("events %#v, want a toast that tells why", out)

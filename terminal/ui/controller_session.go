@@ -254,7 +254,7 @@ func (s *Service) ShowInfo() []UIEvent {
 	id := s.state.Session.ID
 	stored, err := s.app.Sessions().Session(s.ctx, id)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return s.ShowToast(fmt.Sprintf("Loading session failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("loading session failed: %v", err))
 	}
 
 	info := s.SessionInfo()
@@ -291,7 +291,7 @@ func (s *Service) SessionInfo() StatusInfo {
 func (s *Service) HandleSessionList() []UIEvent {
 	sessions, err := s.app.Sessions().ListAllSessions(s.ctx)
 	if err != nil {
-		return s.ShowToast(fmt.Sprintf("Loading sessions failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("loading sessions failed: %v", err))
 	}
 	if len(sessions) == 0 {
 		return s.ShowToast("No sessions found")
@@ -518,7 +518,7 @@ func (s *Service) HandleSessionSelect(value any) []UIEvent {
 		return s.RelaunchIn(id)
 	}
 	if err := s.OpenSession(id); err != nil {
-		return s.ShowToast(fmt.Sprintf("Loading session failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("loading session failed: %v", err))
 	}
 	return slices.Concat(
 		[]UIEvent{EventSessionLoad{Messages: s.state.Messages}},
@@ -643,7 +643,7 @@ func (s *Service) InitSession(_ context.Context, id message.SessionID) []UIEvent
 		if err := s.OpenSession(id); err != nil {
 			// The service records each notice among the messages, which
 			// the load shows, so their events are not needed.
-			s.ShowToast(fmt.Sprintf("Loading session failed: %v", err))
+			s.ShowErrorToast(fmt.Sprintf("loading session failed: %v", err))
 		} else if !s.state.KeepModel {
 			restored = s.RestoreSessionModel()
 		}

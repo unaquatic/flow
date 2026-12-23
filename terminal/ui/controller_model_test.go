@@ -275,7 +275,7 @@ func TestModelsListFailed(t *testing.T) {
 	out := s.ModelsListFailed("boom")
 	if !slices.ContainsFunc(out, func(ev UIEvent) bool {
 		toast, ok := toastOf(ev)
-		return ok && toast.Text == "Listing models failed: boom"
+		return ok && toast.Error && toast.Text == "listing models failed: boom"
 	}) {
 		t.Errorf("events = %v, want a toast with the reason", out)
 	}

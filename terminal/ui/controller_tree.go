@@ -18,7 +18,7 @@ func (s *Service) ShowTree() []UIEvent {
 	}
 	tree, err := sess.Tree()
 	if err != nil {
-		return s.ShowToast(fmt.Sprintf("Loading the session tree failed: %v", err))
+		return s.ShowErrorToast(fmt.Sprintf("loading the session tree failed: %v", err))
 	}
 	if len(tree.Messages) == 0 {
 		return s.ShowToast("No messages yet")
@@ -130,7 +130,7 @@ func (s *Service) ChooseTreeRow() []UIEvent {
 func (s *Service) CompleteTreeMove(e EventTreeMoveRequested, moved app.MoveResult, err error) []UIEvent {
 	switch {
 	case err != nil && !errors.Is(err, app.ErrAlreadyThere):
-		return s.ShowToast(checkoutErrorMessage("tree move", err))
+		return s.ShowErrorToast(checkoutErrorMessage("tree move", err))
 	case e.Edit:
 		return slices.Concat(s.ShowDiffToast(moved), s.SetInput(e.Prompt))
 	case err != nil:

@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -57,12 +58,16 @@ func (s *Service) HandleRedo() []UIEvent {
 
 // CompleteUndo reports what a finished undo checked out and changed, and
 // puts the text of the prompt it moved back over, as HandleUndo found it, in
-// the input, to edit and send again. A failed undo leaves the input as it is.
+// the input, to edit and send again. A failed undo leaves the input as it is,
+// and so does one with nothing to undo, which is no error.
 func (s *Service) CompleteUndo(moved app.MoveResult, err error) []UIEvent {
 	prompt := s.state.UndonePrompt
 	s.state.UndonePrompt = ""
-	if err != nil {
-		return s.ShowToast(UndoErrorMessage(err))
+	switch {
+	case errors.Is(err, app.ErrNothingToUndo):
+		return s.ShowToast("Nothing to undo")
+	case err != nil:
+		return s.ShowErrorToast(UndoErrorMessage(err))
 	}
 	out := s.ShowMoveNotice(UndoVerb, moved)
 	if prompt != "" {
@@ -71,10 +76,14 @@ func (s *Service) CompleteUndo(moved app.MoveResult, err error) []UIEvent {
 	return out
 }
 
-// CompleteRedo reports what a finished redo checked out and changed.
+// CompleteRedo reports what a finished redo checked out and changed, or that
+// there was nothing to redo, which is no error.
 func (s *Service) CompleteRedo(moved app.MoveResult, err error) []UIEvent {
-	if err != nil {
-		return s.ShowToast(RedoErrorMessage(err))
+	switch {
+	case errors.Is(err, app.ErrNothingToRedo):
+		return s.ShowToast("Nothing to redo")
+	case err != nil:
+		return s.ShowErrorToast(RedoErrorMessage(err))
 	}
 	return s.ShowMoveNotice(RedoVerb, moved)
 }
@@ -89,8 +98,9 @@ func RedoErrorMessage(err error) string {
 	return checkoutErrorMessage("redo", err)
 }
 
-// checkoutErrorMessage returns the toast text of a failed history move: the
-// lowercase verb naming the move, then the error.
+// checkoutErrorMessage returns the text ShowErrorToast shows of a failed
+// history move: the lowercase verb naming the move, then the error, such as
+// "undo failed: snapshots are disabled".
 func checkoutErrorMessage(verb string, err error) string {
 	return fmt.Sprintf("%s failed: %v", verb, err)
 }
@@ -115,6 +125,14 @@ func (s *Service) AddNotice(notices ...Notice) []UIEvent {
 // ShowToast adds a one-line notice to the transcript.
 func (s *Service) ShowToast(text string) []UIEvent {
 	return s.AddNotice(Notice{Text: text})
+}
+
+// ShowErrorToast adds a one-line notice of an error to the transcript, as
+// Notice.Error shows it: text, which says in lower case what failed and why,
+// after IndicatorErrorTitle, such as "Error export failed: permission
+// denied".
+func (s *Service) ShowErrorToast(text string) []UIEvent {
+	return s.AddNotice(Notice{Text: text, Error: true})
 }
 
 // ShowKeywordToast returns an event that appends a one-line transcript notice
