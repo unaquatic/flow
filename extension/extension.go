@@ -197,10 +197,9 @@ type AnswerHook interface {
 	// with message.RegisterPart and with an ID from message.NewPartID, or
 	// nil for none. The app stores it in a fork of its own below the
 	// answer, of message.TypeAddition, and shows it after the answer's
-	// parts; no model is sent it. ctx is the run's,
-	// and ends when the run is stopped. An error fails the hook alone: the
-	// app logs it and tells its clients of it under the answer, unless the
-	// run was stopped.
+	// parts; no model is sent it. ctx is the run's, and ends when the run is
+	// stopped. An error fails the hook alone: the app logs it and tells its
+	// clients of it under the answer, unless the run was stopped.
 	OnAnswer(ctx context.Context, a Answer) (message.ContentPart, error)
 }
 
@@ -279,7 +278,8 @@ type LoginHook interface {
 // of the extension's name as their type, linked to no message of the
 // conversation nor to any other request, which no transcript or later run
 // of the session shows. A request that fails stays stored without a reply.
-// What cannot be stored is logged, and the reply still returned.
+// One that cannot be stored is not sent, and fails; a reply that cannot be
+// stored is logged, and still returned.
 type Reply func(ctx context.Context, model, system string) (*agent.Response, error)
 
 // Titling is a session to title, as a prompt sent to it has just been

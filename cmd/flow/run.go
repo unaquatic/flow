@@ -90,12 +90,14 @@ func (o RunOptions) PrintOnly() bool {
 // AppOptions returns the options of the app the run starts on: in the
 // folder of the session that Session names, with the instructions, step
 // limit, tools and skills that o's flags choose. No one is there to answer
-// the model's questions, which fail at once.
+// the model's questions, which fail at once. A run in OutputText prints the
+// model's own answer alone, so it does not transform it, which would take a
+// request more, and time, for text it does not print.
 func (o RunOptions) AppOptions() app.Options {
 	sel := tools.Selection{Only: o.Tools, Exclude: o.ExcludeTools}
 	return app.Options{
 		Session:            message.SessionID(o.Session),
-		Extensions:         extensionsWith(sel.Load, o.NoSkills),
+		Extensions:         extensionsWith(sel.Load, o.NoSkills, o.Format != OutputJSON),
 		SystemInstruction:  o.SystemInstruction,
 		NoInstructionFiles: o.NoContextFiles,
 		Instructions:       o.Instructions,

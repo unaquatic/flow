@@ -29,18 +29,24 @@ import (
 
 // extensions loads the extensions built into flow into the app, in the
 // order their hooks run.
-var extensions = extensionsWith(tools.Load, false)
+var extensions = extensionsWith(tools.Load, false, false)
 
 // extensionsWith returns the extensions built into flow, as extensions
 // loads them, with toolsLoad loading the tools extension, such as the
-// Load of the tools.Selection a printed run's flags make, and without the
-// skills extension when noSkills is set, as --no-skills asks.
-func extensionsWith(toolsLoad extension.Load, noSkills bool) []extension.Load {
+// Load of the tools.Selection a printed run's flags make, without the skills
+// extension when noSkills is set, as --no-skills asks, and without the
+// transform extension when noTransform is set, as for a run that would not
+// show what it adds.
+func extensionsWith(toolsLoad extension.Load, noSkills, noTransform bool) []extension.Load {
 	loads := []extension.Load{protocol.Load, agentsdk.Load, toolsLoad}
 	if !noSkills {
 		loads = append(loads, skills.Load)
 	}
-	return append(loads, snapshot.Load, titling.Load, transform.Load)
+	loads = append(loads, snapshot.Load, titling.Load)
+	if !noTransform {
+		loads = append(loads, transform.Load)
+	}
+	return loads
 }
 
 // noSkillsFlag binds --no-skills, which loads no skills, to noSkills.

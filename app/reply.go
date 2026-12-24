@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -24,8 +25,9 @@ import (
 // linked to no message of the conversation nor to any other request, and
 // the reply below it once it has come, with the usage the provider
 // reported. A request that failed, or was stopped, is one with no reply
-// below it. Neither is stored in ctx, so that a stop leaves no gap, and one
-// that cannot be stored is logged.
+// below it. Neither is stored in ctx, so that a stop leaves no gap. A
+// request that cannot be stored is not sent, as a prompt is not, and a reply
+// that cannot be is logged.
 func (s Session) reply(typ message.Type, fallback, text string, retry agent.Policy) extension.Reply {
 	return func(ctx context.Context, model, system string) (*agent.Response, error) {
 		v, err := s.app.Models().Resolve(cmp.Or(model, fallback))
@@ -35,10 +37,8 @@ func (s Session) reply(typ message.Type, fallback, text string, retry agent.Poli
 		log := s.Logger().With("type", typ, "provider", v.Provider, "model", v.Ref())
 		request := ReplyRequest(typ, system, text, v)
 		storeCtx := context.WithoutCancel(ctx)
-		stored := true
 		if err := s.app.sessions.AppendFork(storeCtx, s.id, "", request...); err != nil {
-			stored = false
-			log.Warn("store the request", "err", err)
+			return nil, fmt.Errorf("request not sent, as it could not be stored: %w", err)
 		}
 
 		var msgs []agent.Message
@@ -59,10 +59,8 @@ func (s Session) reply(typ message.Type, fallback, text string, retry agent.Poli
 		if u := message.Usage(resp.Usage); !u.IsZero() {
 			reply.Parts = append(reply.Parts, message.UsagePart{ID: message.NewPartID(), Usage: u})
 		}
-		if stored {
-			if err := s.app.sessions.AppendFork(storeCtx, s.id, request[len(request)-1].ID, reply); err != nil {
-				log.Warn("store the reply", "err", err)
-			}
+		if err := s.app.sessions.AppendFork(storeCtx, s.id, request[len(request)-1].ID, reply); err != nil {
+			log.Warn("store the reply", "err", err)
 		}
 		return resp, nil
 	}

@@ -340,13 +340,13 @@ func TestRunAppOptions(t *testing.T) {
 	}
 }
 
-// TestRunTransformsTheReply checks that flow, with instructions for the
-// transform extension, stores the model's transformed text after the reply,
-// as the last part, and what it asked the model apart from the
-// conversation; that later requests send the reply without either; and that
-// the answer printed is the reply.
+// TestRunTransformsTheReply checks that a run in OutputJSON, with
+// instructions for the transform extension, prints the model's transformed
+// text as a part of its own, and stores it after the reply, as the last
+// part, and what it asked the model apart from the conversation; and that
+// later requests send the reply without either.
 func TestRunTransformsTheReply(t *testing.T) {
-	o := RunOptions{Format: OutputText}
+	o := RunOptions{Format: OutputJSON}
 	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
 		`"extensions":{"snapshot":{"enabled":false},"titling":{"enabled":false},"skills":{"enabled":false},` +
 		`"transform":{"instructions":"Be brief."}}}`
@@ -366,8 +366,10 @@ func TestRunTransformsTheReply(t *testing.T) {
 	if err := runPrompt(t.Context(), &out, a, o, "commit it"); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := out.String(), "Fixed the check.\nCommitted.\n"; got != want {
-		t.Errorf("output = %q, want the replies alone, %q", got, want)
+	for _, text := range []string{"It works.", "Saved."} {
+		if !strings.Contains(out.String(), `"type":"transform"`) || !strings.Contains(out.String(), text) {
+			t.Errorf("output = %s, want an event of the transformed text %q", out.String(), text)
+		}
 	}
 
 	if len(gw.StreamCalls) != 4 {
@@ -412,6 +414,34 @@ func TestRunTransformsTheReply(t *testing.T) {
 	}
 	if len(asked) != 6 || !slices.Equal(kept, answers) {
 		t.Errorf("stored requests = %d messages reading %q, want a system message, the reply and the model's text of each", len(asked), kept)
+	}
+}
+
+// TestRunTextSkipsTransform checks that a run in OutputText, which prints the
+// model's own answer alone, asks no model to transform it, whatever the
+// settings of the transform extension, and stores nothing of one.
+func TestRunTextSkipsTransform(t *testing.T) {
+	o := RunOptions{Format: OutputText}
+	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
+		`"extensions":{"snapshot":{"enabled":false},"titling":{"enabled":false},"skills":{"enabled":false},` +
+		`"transform":{"instructions":"Be brief."}}}`
+	a, gw, _ := newRunTestAppWith(t, "Fixed the check.", settings, o.AppOptions())
+	var out strings.Builder
+	if err := runPrompt(t.Context(), &out, a, o, "fix it"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "Fixed the check.\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
+	if len(gw.StreamCalls) != 1 {
+		t.Errorf("gateway saw %d requests, want the prompt's alone", len(gw.StreamCalls))
+	}
+	id, err := RunOptions{Continue: true}.Start().FirstSession(t.Context(), a.Sessions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if forks, err := a.Sessions().ForkMessages(t.Context(), id); err != nil || len(forks) != 0 {
+		t.Errorf("session holds %d messages beside the conversation, %v; want none", len(forks), err)
 	}
 }
 

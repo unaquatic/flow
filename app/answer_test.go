@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -327,5 +329,41 @@ func TestReply_KeepsUnansweredRequests(t *testing.T) {
 				t.Errorf("stored %+v, want the request with no reply", stored)
 			}
 		})
+	}
+}
+
+// unstorable is an adder whose name is no type that a message can be stored
+// with, so that none of its requests can be.
+type unstorable struct{ *adder }
+
+func (unstorable) Name() string { return "Not-A-Type" }
+
+// TestReply_SendsNoUnstoredRequest checks that a request that cannot be
+// stored is not sent, and fails: for an answer's hook, as a failure told
+// about the answer, which stays as it was; and for a titling, whose session
+// is gone.
+func TestReply_SendsNoUnstoredRequest(t *testing.T) {
+	a, gw := newActorTestApp(t, "Fixed it.")
+	const id = "ses_unstored"
+	a.extensions = []extension.Extension{unstorable{asks()}}
+	events := a.Subscribe(t.Context())
+	send(t, a, id, SendInput{Text: "fix it"})
+	got := collectUntilIdle(t, events)
+	if len(gw.StreamCalls) != 1 {
+		t.Errorf("%d requests were sent, want the prompt's alone", len(gw.StreamCalls))
+	}
+	if failed := eventsOfType[EventExtensionFailed](got); len(failed) != 1 || !strings.Contains(failed[0].Error.Message, "not sent") {
+		t.Errorf("failures = %+v, want one that tells the request was not sent", failed)
+	}
+	if text := message.PartsText(lastReply(t, a, id).Parts); text != "Fixed it." {
+		t.Errorf("answer reads %q, want it as the model wrote it", text)
+	}
+
+	reply := a.Session("ses_gone").reply(message.TypeTitling, "mock/test-model", "hi", sendOnce)
+	if resp, err := reply(t.Context(), "", titleSystem); resp != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("titling a session not stored = %+v, %v; want fs.ErrNotExist", resp, err)
+	}
+	if len(gw.StreamCalls) != 1 {
+		t.Errorf("%d requests were sent, want none for the session not stored", len(gw.StreamCalls))
 	}
 }
