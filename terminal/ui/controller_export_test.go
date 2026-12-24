@@ -172,3 +172,26 @@ func TestExportCommand(t *testing.T) {
 		t.Errorf("export =\n%s\nwant\n%s", data, want)
 	}
 }
+
+// TestOpenSessionShowsAdditions checks that a session opened again shows the
+// part an extension added to its answer after the answer's own, which the
+// store keeps in a fork below it.
+func TestOpenSessionShowsAdditions(t *testing.T) {
+	s, a := newTestService(t)
+	id := storeChat(t, a, "Tests")
+	branch, err := a.Sessions().Branch(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := message.Content{ID: message.NewID(), Role: message.RoleAgent, Type: message.TypeAddition,
+		Parts: []message.ContentPart{message.TextPart{Text: "It works."}}}
+	if err := a.Sessions().AppendFork(t.Context(), id, branch[len(branch)-1].ID, &added); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.OpenSession(id); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := LastReply(s.state.Messages); got != "All pass.\n\nIt works." || len(s.state.Messages) != 2 {
+		t.Errorf("last of %d messages reads %q, want the answer and then the added part", len(s.state.Messages), got)
+	}
+}

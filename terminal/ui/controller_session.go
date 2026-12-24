@@ -566,8 +566,7 @@ func (s *Service) SettleIndicator() []UIEvent {
 // stops the active run, and makes id the active session. It returns no UI
 // events, and leaves the state unchanged when the messages fail to load.
 func (s *Service) OpenSession(id message.SessionID) error {
-	// Load the persisted branch to retain model, provider, and usage metadata.
-	msgs, err := s.app.Sessions().Branch(s.ctx, id)
+	msgs, err := s.app.Session(id).Messages()
 	if err != nil {
 		return err
 	}
@@ -578,15 +577,7 @@ func (s *Service) OpenSession(id message.SessionID) error {
 	s.state.Running = s.app.Session(id).Busy()
 	s.state.Messages = nil
 	for _, m := range msgs {
-		s.state.Messages = append(s.state.Messages, ChatMessage{
-			ID:        m.ID,
-			Role:      m.Role,
-			Parts:     m.Parts,
-			Provider:  m.Provider,
-			Model:     m.Model,
-			Usage:     m.Usage(),
-			CreatedAt: m.CreatedAt,
-		})
+		s.state.Messages = append(s.state.Messages, ChatMessageOf(m.Content))
 	}
 	AssignParents(s.state.Messages)
 	AssignPrev(s.state.Messages)

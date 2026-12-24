@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -234,4 +236,49 @@ func TestPolicy(t *testing.T) {
 			t.Errorf("EffectiveDelay() = %v, want 1s", got)
 		}
 	})
+}
+
+// TestRetry checks that a call is made again after a transient error alone,
+// at most as often as the policy allows, once its delay has passed, and that
+// the wait ends with the context.
+func TestRetry(t *testing.T) {
+	busy, denied := &ResponseError{StatusCode: 529}, &ResponseError{StatusCode: 401}
+	p := Policy{MaxAttempts: 3, Delay: time.Second}
+	tests := []struct {
+		name    string
+		errs    []error // what each call fails with, nil for success
+		stop    time.Duration
+		want    error
+		calls   int
+		retried []int
+		took    time.Duration
+	}{
+		{name: "succeeds", errs: []error{nil}, calls: 1},
+		{name: "transient", errs: []error{busy, busy, nil}, calls: 3, retried: []int{1, 2}, took: 2 * time.Second},
+		{name: "exhausted", errs: []error{busy, busy, busy}, want: busy, calls: 3, retried: []int{1, 2}, took: 2 * time.Second},
+		{name: "lasting", errs: []error{denied}, want: denied, calls: 1},
+		{name: "stopped", errs: []error{busy}, stop: 500 * time.Millisecond, want: context.DeadlineExceeded, calls: 1, retried: []int{1}, took: 500 * time.Millisecond},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				if tt.stop > 0 {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithTimeout(ctx, tt.stop)
+					defer cancel()
+				}
+				calls, start := 0, time.Now()
+				var retried []int
+				_, err := Retry(ctx, p, func() (string, error) {
+					calls++
+					return "", tt.errs[calls-1]
+				}, func(attempt int, _ time.Duration, _ error) { retried = append(retried, attempt) })
+				if !errors.Is(err, tt.want) || calls != tt.calls || !slices.Equal(retried, tt.retried) || time.Since(start) != tt.took {
+					t.Errorf("Retry = %v after %d calls and %v, retried %v; want %v after %d and %v, retried %v",
+						err, calls, time.Since(start), retried, tt.want, tt.calls, tt.took, tt.retried)
+				}
+			})
+		})
+	}
 }

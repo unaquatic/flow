@@ -16,6 +16,8 @@ import (
 	"github.com/unaquatic/flow/extension/titling"
 	"github.com/unaquatic/flow/extension/tools"
 	toolsui "github.com/unaquatic/flow/extension/tools/ui"
+	"github.com/unaquatic/flow/extension/transform"
+	transformui "github.com/unaquatic/flow/extension/transform/ui"
 	"github.com/unaquatic/flow/terminal/ui"
 )
 
@@ -27,18 +29,24 @@ import (
 
 // extensions loads the extensions built into flow into the app, in the
 // order their hooks run.
-var extensions = extensionsWith(tools.Load, false)
+var extensions = extensionsWith(tools.Load, false, false)
 
 // extensionsWith returns the extensions built into flow, as extensions
 // loads them, with toolsLoad loading the tools extension, such as the
-// Load of the tools.Selection a printed run's flags make, and without the
-// skills extension when noSkills is set, as --no-skills asks.
-func extensionsWith(toolsLoad extension.Load, noSkills bool) []extension.Load {
+// Load of the tools.Selection a printed run's flags make, without the skills
+// extension when noSkills is set, as --no-skills asks, and without the
+// transform extension when noTransform is set, as for a run that would not
+// show what it adds.
+func extensionsWith(toolsLoad extension.Load, noSkills, noTransform bool) []extension.Load {
 	loads := []extension.Load{protocol.Load, agentsdk.Load, toolsLoad}
 	if !noSkills {
 		loads = append(loads, skills.Load)
 	}
-	return append(loads, snapshot.Load, titling.Load)
+	loads = append(loads, snapshot.Load, titling.Load)
+	if !noTransform {
+		loads = append(loads, transform.Load)
+	}
+	return loads
 }
 
 // noSkillsFlag binds --no-skills, which loads no skills, to noSkills.
@@ -59,5 +67,7 @@ func views(ctx context.Context, a *app.App) []ui.Extension {
 	if s, ok := extension.Find[*snapshot.Extension](a.Extensions()); ok {
 		out = append(out, snapshotui.New(ctx, s))
 	}
-	return append(out, demoui.New())
+	// Stored replies keep their transformed text, so it shows whether or not
+	// the transform extension is on.
+	return append(out, transformui.New(), demoui.New())
 }

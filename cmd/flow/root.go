@@ -180,7 +180,7 @@ func envVars() []cmdline.EnvVar {
 func rootAppOptions(o rootOptions) app.Options {
 	return app.Options{
 		Session:    message.SessionID(o.session),
-		Extensions: extensionsWith(tools.Load, o.noSkills),
+		Extensions: extensionsWith(tools.Load, o.noSkills, false),
 	}
 }
 

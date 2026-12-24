@@ -166,6 +166,43 @@ type TurnHook interface {
 	agent.TurnHook
 }
 
+// Answer is the final answer of a run: the reply of the turn that ended it
+// without tool calls, once it is stored.
+type Answer struct {
+	// SessionID is the session of the run.
+	SessionID message.SessionID
+	// MessageID identifies the answer.
+	MessageID message.ID
+	// Text is what the answer says, as message.PartsText joins its text
+	// parts. It is never empty.
+	Text string
+	// Model is the model variant that wrote the answer, in
+	// "provider/model:option:effort" form.
+	Model string
+	// Reply asks a model about Text, for the hook to make its part of. It
+	// sends a request that fails with a transient error again, as often as
+	// the configuration has a run do.
+	Reply Reply
+}
+
+// AnswerHook adds to the final answer of each run, such as its text
+// transformed by a model. The app asks the extensions that implement it, in
+// the order it loaded them, once the answer and what each TurnHook added to
+// it are stored, before the run ends, so a hook may take its time without
+// putting the answer at risk. A run that fails or is stopped before its
+// answer is whole, and an answer without text, ask none.
+type AnswerHook interface {
+	Extension
+	// OnAnswer returns the part to add to answer a, of a type registered
+	// with message.RegisterPart and with an ID from message.NewPartID, or
+	// nil for none. The app stores it in a fork of its own below the
+	// answer, of message.TypeAddition, and shows it after the answer's
+	// parts; no model is sent it. ctx is the run's, and ends when the run is
+	// stopped. An error fails the hook alone: the app logs it and tells its
+	// clients of it under the answer, unless the run was stopped.
+	OnAnswer(ctx context.Context, a Answer) (message.ContentPart, error)
+}
+
 // MoveHook follows every move through a session's history: an undo, a redo,
 // a checkout, a branch switch, and a navigation.
 type MoveHook interface {
@@ -226,17 +263,22 @@ type LoginHook interface {
 	LoginFlows() map[agent.ProviderID]agent.LoginFlow
 }
 
-// Reply asks a model, afresh, to title a session after a prompt: it sends
-// a system message of system, in an instructions section, as the
-// conversation's system message holds the configured instructions, and of
-// an empty tool set, and one user message of the session's prompts, as
-// Titling.Prompts holds them, separated by blank lines, with none of the
-// session's conversation and no tools, to model, a variant in "provider/model:option:effort" form, or to
-// the model the prompt was sent to when model is empty. It returns the
-// whole response, and stores the request's messages and the reply in the
-// session as a chain of message.TypeTitling of their own, linked to no
-// message of the conversation nor to any other titling, which no
-// transcript or later run of the session shows. A reply that cannot be
+// Reply asks a model, afresh, about the text its hook is given: the
+// session's prompts, for a Titling, or the answer, for an Answer. It sends a
+// system message of system, in an instructions section, as the
+// conversation's system message holds the configured instructions, and of an
+// empty tool set, and one user message of the text, with none of the
+// session's conversation and no tools, to model, a variant in
+// "provider/model:option:effort" form, or, when model is empty, to the model
+// the prompt was sent to or that wrote the answer. It returns the whole
+// response.
+//
+// Each request is stored in the session, before it is sent, and the reply
+// after it, as a chain of messages of their own, of message.TypeTitling or
+// of the extension's name as their type, linked to no message of the
+// conversation nor to any other request, which no transcript or later run
+// of the session shows. A request that fails stays stored without a reply.
+// One that cannot be stored is not sent, and fails; a reply that cannot be
 // stored is logged, and still returned.
 type Reply func(ctx context.Context, model, system string) (*agent.Response, error)
 

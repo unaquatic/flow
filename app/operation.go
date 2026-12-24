@@ -641,13 +641,18 @@ func (s Session) expandPrompt(snd SendInput, v agent.Variant, exts []extension.E
 // stores each agent message when its turn ends. The model is offered the
 // tools in force in history, as agent.ToolsIn finds them, which the app's
 // tools then run by name, and whose questions go to the app's clients, as
-// Session.Asker puts them.
+// Session.Asker puts them. Once the run's final answer is stored, unless the
+// run was stopped by then, the app's extensions add to it, as hookAnswer
+// has them.
 func (s Session) runAgent(ctx context.Context, history []agent.Message, v agent.Variant) error {
 	cfg, err := s.app.config.Get()
 	if err != nil {
 		return err
 	}
 	tools, _ := agent.ToolsIn(history)
+	retry := retryPolicy(cfg)
+	// last is the reply that ended last, the final answer once Run succeeds.
+	var last message.Content
 	run := &agent.Agent{
 		Providers:       s.app.providers,
 		Tools:           s.app.tools,
@@ -657,18 +662,24 @@ func (s Session) runAgent(ctx context.Context, history []agent.Message, v agent.
 		MaxSteps:        s.app.maxSteps,
 		TurnHooks:       turnHooks(s.app.extensions),
 		SessionID:       s.id,
-		OnEvent:         s.publishAgent,
-		RetryPolicy: agent.Policy{
-			MaxAttempts: cfg.Agent.RetryMaxAttempts,
-			Delay:       cfg.Agent.RetryDelay.Duration,
+		OnEvent: func(ev agent.Event) {
+			if e, ok := ev.(agent.MessageEnded); ok {
+				last = e.Message
+			}
+			s.publishAgent(ev)
 		},
+		RetryPolicy: retry,
 		// The agent stores a stopped run's messages too, which the database
 		// is still open for: the app closes it only once its runs return.
 		Store: s.app.sessions,
 		Asker: s.Asker(),
 	}
 
-	return run.Run(ctx)
+	if err := run.Run(ctx); err != nil {
+		return err
+	}
+	s.hookAnswer(ctx, last, v, retry)
+	return nil
 }
 
 // turnHooks returns the extensions among exts that implement

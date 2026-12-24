@@ -31,6 +31,9 @@ type Request struct {
 	Model string
 	// Key names the request's conversation: its cache key.
 	Key string
+	// Once reports that no request goes on from this one, whose process so
+	// stops once it has answered.
+	Once bool
 	// System is the system prompt: the text of the system messages,
 	// joined by blank lines.
 	System string
@@ -62,7 +65,7 @@ type Entry struct {
 // takes it. The request's body fields and headers, which a catalog variant
 // sets, have no place in the CLI's requests, and are left out.
 func NewRequest(provider, model string, req agent.Request) *Request {
-	r := &Request{Provider: provider, Model: model, Key: req.CacheKey, Tools: req.Tools, Reasoning: req.Reasoning, MaxTokens: req.MaxTokens}
+	r := &Request{Provider: provider, Model: model, Key: req.CacheKey, Once: req.Once, Tools: req.Tools, Reasoning: req.Reasoning, MaxTokens: req.MaxTokens}
 	var system []string
 	for _, m := range req.Messages {
 		if m.Role == message.RoleSystem {
@@ -243,9 +246,9 @@ func sameSet(a, b []string) bool {
 // conversation. A request goes to an idle process of its conversation whose
 // history it goes on from, as Session.Follow finds it, and otherwise to a
 // new process, which resumes the request's history from a transcript, as
-// Request.Replay splits it. A conversation keeps ProcessesPerConversation
-// processes, and all of them together at most Options.MaxProcesses idle
-// ones, the oldest stopped first; an idle process stops after
+// Request.Replay splits it. The process of a request that is Once stops as
+// it has answered. Of the others, at most Options.MaxProcesses stay, the
+// least recently used idle ones stopped first; an idle process stops after
 // Options.IdleTimeout. Sessions is safe for concurrent use.
 type Sessions struct {
 	// Options configures the processes.
@@ -312,7 +315,8 @@ func (s *Sessions) Stream(ctx context.Context, r *Request) (agent.StreamResponse
 
 // claim returns the idle session that r goes on from, busy, with what r
 // sends it, or a new busy session with no process, reporting it fresh,
-// stopping the idle sessions beyond the limits.
+// stopping the idle sessions beyond the limit. A request that is Once gets a
+// new session, and stops none, as its own does not stay.
 func (s *Sessions) claim(r *Request) (*Session, Next, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -324,7 +328,7 @@ func (s *Sessions) claim(r *Request) (*Session, Next, bool) {
 		return dead
 	})
 	for _, sess := range s.sessions {
-		if sess.busy || sess.Key != r.Key || sess.Fingerprint != r.Fingerprint {
+		if r.Once || sess.busy || sess.Key != r.Key || sess.Fingerprint != r.Fingerprint {
 			continue
 		}
 		if next, ok := sess.Follow(r); ok {
@@ -337,39 +341,19 @@ func (s *Sessions) claim(r *Request) (*Session, Next, bool) {
 	}
 	sess := &Session{Key: r.Key, Fingerprint: r.Fingerprint, busy: true}
 	s.sessions = append(s.sessions, sess)
-	s.evict(r.Key)
+	if !r.Once {
+		s.evict()
+	}
 	return sess, Next{}, true
 }
 
-// evict stops the idle sessions beyond ProcessesPerConversation of
-// conversation key, those that hold the shortest history first, as they
-// cost the least to start again, such as one that titled the session, and
-// then those of the least recently used first; and then the idle sessions
-// beyond Options.MaxProcesses in all, the least recently used first. s.mu is
-// held.
-func (s *Sessions) evict(key string) {
-	idle := func(match func(*Session) bool, order func(a, b *Session) int) []*Session {
-		out := slices.DeleteFunc(slices.Clone(s.sessions), func(sess *Session) bool { return sess.busy || !match(sess) })
-		slices.SortStableFunc(out, order)
-		return out
-	}
-	byUse := func(a, b *Session) int { return a.used.Compare(b.used) }
-	ofKey := func(sess *Session) bool { return sess.Key == key }
-	n := len(slices.DeleteFunc(slices.Clone(s.sessions), func(sess *Session) bool { return !ofKey(sess) }))
-	for _, sess := range idle(ofKey, func(a, b *Session) int {
-		return cmp.Or(cmp.Compare(len(a.history), len(b.history)), byUse(a, b))
-	}) {
-		if n <= ProcessesPerConversation {
-			break
-		}
-		s.remove(sess)
-		n--
-	}
-	maxProcs := cmp.Or(s.Options.MaxProcesses, DefaultMaxProcesses)
-	for _, sess := range idle(func(*Session) bool { return true }, byUse) {
-		if len(s.sessions) <= maxProcs {
-			break
-		}
+// evict stops the idle sessions beyond Options.MaxProcesses, the least
+// recently used first. s.mu is held.
+func (s *Sessions) evict() {
+	idle := slices.DeleteFunc(slices.Clone(s.sessions), func(sess *Session) bool { return sess.busy })
+	slices.SortStableFunc(idle, func(a, b *Session) int { return a.used.Compare(b.used) })
+	over := len(s.sessions) - cmp.Or(s.Options.MaxProcesses, DefaultMaxProcesses)
+	for _, sess := range idle[:min(max(over, 0), len(idle))] {
 		s.remove(sess)
 	}
 }
@@ -393,13 +377,13 @@ func (s *Sessions) drop(sess *Session) {
 }
 
 // release makes sess idle once it answered r, whose response reply
-// identifies, waiting on the tool calls awaiting, or stops it when ok is
-// false: when the response failed, or was cut short, so that what the
-// process holds is not known.
+// identifies, waiting on the tool calls awaiting, or stops it when r is
+// Once, or ok is false: when the response failed, or was cut short, so that
+// what the process holds is not known.
 func (s *Sessions) release(sess *Session, r *Request, ok bool, reply string, awaiting []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !ok {
+	if !ok || r.Once {
 		s.remove(sess)
 		return
 	}

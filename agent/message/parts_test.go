@@ -388,3 +388,16 @@ func TestProtocolMetadata_JSONRoundtrip(t *testing.T) {
 		t.Errorf("parts = %+v\nwant    %+v", got, parts)
 	}
 }
+
+// TestPartsText checks that the text parts are joined by blank lines, each
+// without the white space around it, and that empty and other parts are left
+// out.
+func TestPartsText(t *testing.T) {
+	parts := []ContentPart{ReasoningPart{Text: "thinking"}, TextPart{Text: "One.\n"}, TextPart{Text: " \n"}, ToolPart{Name: "bash"}, TextPart{Text: "\nTwo."}}
+	if got, want := PartsText(parts), "One.\n\nTwo."; got != want {
+		t.Errorf("PartsText = %q, want %q", got, want)
+	}
+	if got := PartsText(nil); got != "" {
+		t.Errorf("PartsText of none = %q, want none", got)
+	}
+}

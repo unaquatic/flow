@@ -236,12 +236,18 @@ func roles(msgs []message.Content) []message.Role {
 	return out
 }
 
-// titlings returns each titling stored in session sid, a chain of its own
-// from a root of message.TypeTitling, in the order they were stored,
-// failing when one branches.
+// titlings returns each titling stored in session sid, as chains does.
 func titlings(t *testing.T, a *App, sid message.SessionID) [][]message.Content {
 	t.Helper()
-	roots, err := a.Sessions().ForkChildren(t.Context(), sid, "", message.TypeTitling)
+	return chains(t, a, sid, message.TypeTitling)
+}
+
+// chains returns each request of type typ stored in session sid, with its
+// reply, a chain of its own from a root, in the order they were stored,
+// failing when one branches.
+func chains(t *testing.T, a *App, sid message.SessionID, typ message.Type) [][]message.Content {
+	t.Helper()
+	roots, err := a.Sessions().ForkChildren(t.Context(), sid, "", typ)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +255,7 @@ func titlings(t *testing.T, a *App, sid message.SessionID) [][]message.Content {
 	for i, m := range roots {
 		for {
 			out[i] = append(out[i], m)
-			kids, err := a.Sessions().ForkChildren(t.Context(), sid, m.ID, message.TypeTitling)
+			kids, err := a.Sessions().ForkChildren(t.Context(), sid, m.ID, typ)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -257,7 +263,7 @@ func titlings(t *testing.T, a *App, sid message.SessionID) [][]message.Content {
 				break
 			}
 			if len(kids) > 1 {
-				t.Fatalf("%d titling messages below %s, want one", len(kids), m.ID)
+				t.Fatalf("%d %s messages below %s, want one", len(kids), typ, m.ID)
 			}
 			m = kids[0]
 		}

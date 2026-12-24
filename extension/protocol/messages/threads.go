@@ -56,7 +56,7 @@ const ThreadMaxAge = time.Hour
 
 // ThreadsPerConversation is how many threads Threads keeps for one
 // conversation, the newest ones: a conversation's requests may make more
-// than one, such as the request that titles a session beside its turns.
+// than one, as those that take it another way after an undo do.
 const ThreadsPerConversation = 4
 
 // ThreadFixedFields are the body fields that every request of a thread

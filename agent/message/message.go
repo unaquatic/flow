@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -127,6 +128,20 @@ func UsageIn(parts []ContentPart) Usage {
 	return u.Usage
 }
 
+// PartsText returns the text parts of parts, each without the white space
+// around it, joined by blank lines, leaving out the empty ones.
+func PartsText(parts []ContentPart) string {
+	var texts []string
+	for _, p := range parts {
+		if t, ok := p.(TextPart); ok {
+			if text := strings.TrimSpace(t.Text); text != "" {
+				texts = append(texts, text)
+			}
+		}
+	}
+	return strings.Join(texts, "\n\n")
+}
+
 // Content is one conversation message.
 //
 // Messages form a tree: ParentID links each message to the one it follows, so
@@ -163,7 +178,9 @@ type Content struct {
 	Type Type `json:"type,omitempty"`
 }
 
-// Type is what a message is for, which the session store records with it.
+// Type is what a message is for, which the session store records with it:
+// one of the types below, or an extension's name, for what the extension
+// asked a model and the model's reply, as extension.Reply stores them.
 type Type string
 
 const (
@@ -178,8 +195,13 @@ const (
 	// TypeTitling marks a message of one titling of a session: a chain of
 	// its own, linked to no message of the conversation nor to any other
 	// titling, which holds the titling's system message, the user's
-	// prompts, and the title the model wrote.
+	// prompts, and the title the model wrote, unless the request failed.
 	TypeTitling Type = "titling"
+	// TypeAddition marks a message that holds a part an extension added to
+	// a run's final answer once that was stored, such as the answer's
+	// transformed text: a fork of one message below the answer, whose part
+	// the transcript shows after the answer's own.
+	TypeAddition Type = "addition"
 )
 
 // IsChat reports whether t is TypeChat, as the zero Type is.

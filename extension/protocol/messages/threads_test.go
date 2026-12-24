@@ -263,6 +263,44 @@ func TestThread_Unsupported(t *testing.T) {
 	}
 }
 
+// TestThread_Once checks that a request that is Once, as one that transforms
+// a reply with another model, goes without a thread, and that the
+// conversation it is beside goes on in its own.
+func TestThread_Once(t *testing.T) {
+	s := &threadServer{t: t, replies: []threadReply{
+		{id: "msg_1", text: "hello", stop: "end_turn"},
+		{id: "msg_2", text: "transformed", stop: "end_turn"},
+		{id: "msg_3", text: "more", stop: "end_turn"},
+	}}
+	srv := httptest.NewServer(s)
+	defer srv.Close()
+	c := threadClient(srv, NewThreads())
+
+	hist := []agent.Message{agent.NewUserMessage("hi")}
+	hist = append(hist, agent.NewAgentMessage(send(t, c, hist...)), agent.NewUserMessage("again"))
+	stream, err := c.Model("model-y").Stream(t.Context(), agent.Request{
+		Messages: []agent.Message{agent.NewUserMessage("hello")}, MaxTokens: 1000, CacheKey: "session-a", Once: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Collect(); err != nil {
+		t.Fatal(err)
+	}
+	send(t, c, hist...)
+
+	bodies, betas := s.requests()
+	if len(bodies) != 3 {
+		t.Fatalf("got %d requests, want 3", len(bodies))
+	}
+	if th := threadOf(bodies[1]); th != nil || strings.Contains(betas[1], ThreadsBeta) {
+		t.Errorf("request that is Once: thread %v, beta %q; want neither", th, betas[1])
+	}
+	if th := threadOf(bodies[2]); th["type"] != "continue" || th["previous_message_id"] != "msg_1" {
+		t.Errorf("conversation's next thread = %v, want a continue from msg_1", th)
+	}
+}
+
 // TestThread_NotContinued checks the responses and requests that make the
 // next request create a thread rather than continue one: a response that
 // a fallback model wrote, or that stopped for a reason the API does not

@@ -20,25 +20,11 @@ func LastReply(msgs []ChatMessage) (string, bool) {
 		if m.Notice != nil || m.Role != message.RoleAgent {
 			continue
 		}
-		if text := PartsText(m.Parts); text != "" {
+		if text := message.PartsText(m.Parts); text != "" {
 			return text, true
 		}
 	}
 	return "", false
-}
-
-// PartsText returns the text parts of parts, each without the white space
-// around it, joined by blank lines, leaving out the empty ones.
-func PartsText(parts []message.ContentPart) string {
-	var texts []string
-	for _, p := range parts {
-		if t, ok := p.(message.TextPart); ok {
-			if text := strings.TrimSpace(t.Text); text != "" {
-				texts = append(texts, text)
-			}
-		}
-	}
-	return strings.Join(texts, "\n\n")
 }
 
 // HandleCopy runs /copy: it asks the UI to put the last reply's text, as
@@ -90,8 +76,9 @@ func (s *Service) HandleExport() []UIEvent {
 // UntitledName: a heading for each run of messages of one role, followed by
 // their text, and for each tool call its name, as its box's header shows it
 // among exts, as ToolCallLabel gives it, such as "Bash", its input and its
-// output or error, fenced. Reasoning, notices, and parts that hold no text
-// are left out; an image or a file a prompt attaches is named in brackets.
+// output or error, fenced. A part that exts show as text, as PartText gives
+// it, is text too. Reasoning, notices, and parts that hold no text are left
+// out; an image or a file a prompt attaches is named in brackets.
 func TranscriptMarkdown(title string, msgs []ChatMessage, exts []Extension) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# %s\n", SessionTitle(title))
@@ -135,6 +122,10 @@ func writePartMarkdown(b *strings.Builder, p message.ContentPart, exts []Extensi
 			}
 		case message.ToolStateError:
 			b.WriteString("\n" + Fence("Error: "+st.Error, ""))
+		}
+	default:
+		if text, _ := PartText(p, exts); strings.TrimSpace(text) != "" {
+			fmt.Fprintf(b, "\n%s\n", strings.TrimSpace(text))
 		}
 	}
 }

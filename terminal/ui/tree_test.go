@@ -788,7 +788,7 @@ func TestChooseHiddenTreeRow(t *testing.T) {
 	}
 	if !slices.ContainsFunc(out, func(ev UIEvent) bool {
 		toast, ok := toastOf(ev)
-		return ok && toast.Text == "A title message is not part of the conversation"
+		return ok && toast.Text == "This title message is not part of the conversation"
 	}) {
 		t.Errorf("events = %#v, want a notice that the fork is not part of the conversation", out)
 	}

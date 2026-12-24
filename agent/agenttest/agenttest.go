@@ -29,6 +29,8 @@ type Gateway struct {
 	StreamModels []string
 	// StreamCacheKeys records the cache key of each request.
 	StreamCacheKeys []string
+	// StreamOnce records whether each request was marked as Once.
+	StreamOnce []bool
 	// StreamTools records the tools each request offered.
 	StreamTools [][]agent.ToolDefinition
 
@@ -46,6 +48,7 @@ func (g *Gateway) Stream(_ context.Context, pt agent.ProviderID, model string, r
 	g.StreamProviders = append(g.StreamProviders, pt)
 	g.StreamModels = append(g.StreamModels, model)
 	g.StreamCacheKeys = append(g.StreamCacheKeys, req.CacheKey)
+	g.StreamOnce = append(g.StreamOnce, req.Once)
 	g.StreamTools = append(g.StreamTools, req.Tools)
 	g.mu.Unlock()
 	return g.StreamFunc()

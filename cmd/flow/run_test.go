@@ -19,6 +19,7 @@ import (
 	"github.com/unaquatic/flow/config"
 	"github.com/unaquatic/flow/extension/protocol/protocoltest"
 	"github.com/unaquatic/flow/extension/skills"
+	"github.com/unaquatic/flow/extension/transform"
 )
 
 // TestPromptText checks that the prompt is the arguments, joined by spaces,
@@ -336,6 +337,111 @@ func TestRunAppOptions(t *testing.T) {
 	// Requests list the tools by name.
 	if want := []string{"grep", "read"}; !slices.Equal(names, want) {
 		t.Errorf("tools offered = %v, want %v", names, want)
+	}
+}
+
+// TestRunTransformsTheReply checks that a run in OutputJSON, with
+// instructions for the transform extension, prints the model's transformed
+// text as a part of its own, and stores it after the reply, as the last
+// part, and what it asked the model apart from the conversation; and that
+// later requests send the reply without either.
+func TestRunTransformsTheReply(t *testing.T) {
+	o := RunOptions{Format: OutputJSON}
+	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
+		`"extensions":{"snapshot":{"enabled":false},"titling":{"enabled":false},"skills":{"enabled":false},` +
+		`"transform":{"instructions":"Be brief."}}}`
+	a, gw, _ := newRunTestAppWith(t, "", settings, o.AppOptions())
+	answers := []string{"Fixed the check.", "It works.", "Committed.", "Saved."}
+	calls := 0
+	gw.StreamFunc = func() (agent.StreamResponse, error) {
+		calls++
+		return agenttest.TextResponse(answers[calls-1]), nil
+	}
+
+	var out strings.Builder
+	if err := runPrompt(t.Context(), &out, a, o, "fix it"); err != nil {
+		t.Fatal(err)
+	}
+	o.Continue = true
+	if err := runPrompt(t.Context(), &out, a, o, "commit it"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"It works.", "Saved."} {
+		if !strings.Contains(out.String(), `"type":"transform"`) || !strings.Contains(out.String(), text) {
+			t.Errorf("output = %s, want an event of the transformed text %q", out.String(), text)
+		}
+	}
+
+	if len(gw.StreamCalls) != 4 {
+		t.Fatalf("gateway saw %d requests, want one for each reply and one to transform it", len(gw.StreamCalls))
+	}
+	if call := gw.StreamCalls[1]; len(call) != 2 || !strings.Contains(call[0].TextContent(), transform.Preamble+"\n\nBe brief.") || call[1].TextContent() != "Fixed the check." || len(gw.StreamTools[1]) != 0 {
+		t.Errorf("transform request = %+v, want the instructions and the reply alone, with no tools", call)
+	}
+	if second := gw.StreamCalls[2]; len(second) != 4 || len(second[2].Content) != 1 || second[2].TextContent() != "Fixed the check." {
+		t.Errorf("second prompt's request = %+v, want the first reply as the model wrote it", second)
+	}
+
+	id, err := RunOptions{Continue: true}.Start().FirstSession(t.Context(), a.Sessions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := a.Session(id).Messages()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored []string
+	for _, m := range msgs {
+		if m.Role != message.RoleAgent {
+			continue
+		}
+		if p, ok := m.Parts[len(m.Parts)-1].(transform.TransformPart); ok {
+			stored = append(stored, p.Text)
+		}
+	}
+	if want := []string{"It works.", "Saved."}; !slices.Equal(stored, want) {
+		t.Errorf("stored transformed texts = %q, want %q", stored, want)
+	}
+	asked, err := a.Sessions().ForkMessagesOf(t.Context(), id, transform.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, m := range asked {
+		if m.Role != message.RoleSystem {
+			kept = append(kept, message.PartsText(m.Parts))
+		}
+	}
+	if len(asked) != 6 || !slices.Equal(kept, answers) {
+		t.Errorf("stored requests = %d messages reading %q, want a system message, the reply and the model's text of each", len(asked), kept)
+	}
+}
+
+// TestRunTextSkipsTransform checks that a run in OutputText, which prints the
+// model's own answer alone, asks no model to transform it, whatever the
+// settings of the transform extension, and stores nothing of one.
+func TestRunTextSkipsTransform(t *testing.T) {
+	o := RunOptions{Format: OutputText}
+	settings := `{"default_provider":"mock","default_model":"test-model","catalog_source":"http://127.0.0.1:1",` +
+		`"extensions":{"snapshot":{"enabled":false},"titling":{"enabled":false},"skills":{"enabled":false},` +
+		`"transform":{"instructions":"Be brief."}}}`
+	a, gw, _ := newRunTestAppWith(t, "Fixed the check.", settings, o.AppOptions())
+	var out strings.Builder
+	if err := runPrompt(t.Context(), &out, a, o, "fix it"); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := out.String(), "Fixed the check.\n"; got != want {
+		t.Errorf("output = %q, want %q", got, want)
+	}
+	if len(gw.StreamCalls) != 1 {
+		t.Errorf("gateway saw %d requests, want the prompt's alone", len(gw.StreamCalls))
+	}
+	id, err := RunOptions{Continue: true}.Start().FirstSession(t.Context(), a.Sessions())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if forks, err := a.Sessions().ForkMessages(t.Context(), id); err != nil || len(forks) != 0 {
+		t.Errorf("session holds %d messages beside the conversation, %v; want none", len(forks), err)
 	}
 }
 

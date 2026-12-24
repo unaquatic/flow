@@ -84,8 +84,9 @@ type TreeEntry struct {
 	Prompt string
 }
 
-// NewTreeEntry summarizes m for its row in the session tree.
-func NewTreeEntry(m message.Content) TreeEntry {
+// NewTreeEntry summarizes m for its row in the session tree. A part that
+// exts, the UI's extensions, show as text, as PartText gives it, is text.
+func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 	e := TreeEntry{ID: m.ID, Role: m.Role, Type: m.Type}
 	if e.Type.IsChat() {
 		e.Type = ""
@@ -104,6 +105,10 @@ func NewTreeEntry(m message.Content) TreeEntry {
 			e.Tools = append(e.Tools, NewTreeTool(p))
 		case message.ToolSetPart:
 			e.SetsTools, e.ToolSet = true, len(p.Tools)
+		default:
+			if text, _ := PartText(p, exts); strings.TrimSpace(text) != "" {
+				texts = append(texts, text)
+			}
 		}
 	}
 	text := strings.Join(texts, "\n")
@@ -285,8 +290,8 @@ type SessionTree struct {
 // the nearest message above it that the tree lists. Its entries are t's
 // messages and then its forks, which it hides until ShowHidden; a fork
 // message whose parent t does not hold, as when the fork was read just after
-// its prompt was stored, is left out.
-func NewSessionTree(t app.Tree) *SessionTree {
+// its prompt was stored, is left out. NewTreeEntry summarizes each with exts.
+func NewSessionTree(t app.Tree, exts ...Extension) *SessionTree {
 	st := &SessionTree{
 		Head:   t.Head,
 		Index:  make(map[message.ID]int, len(t.Messages)+len(t.Forks)),
@@ -295,7 +300,7 @@ func NewSessionTree(t app.Tree) *SessionTree {
 	}
 	for _, m := range t.Messages {
 		st.Index[m.ID] = len(st.Entries)
-		st.Entries = append(st.Entries, NewTreeEntry(m))
+		st.Entries = append(st.Entries, NewTreeEntry(m, exts...))
 	}
 	for _, m := range t.Forks {
 		if m.ParentID == nil {
@@ -305,7 +310,7 @@ func NewSessionTree(t app.Tree) *SessionTree {
 			continue
 		}
 		st.Index[m.ID] = len(st.Entries)
-		st.Entries = append(st.Entries, NewTreeEntry(m))
+		st.Entries = append(st.Entries, NewTreeEntry(m, exts...))
 	}
 	for id := t.Head; id != ""; {
 		i, ok := st.Index[id]
