@@ -279,24 +279,39 @@ func (c *segmentCounter) NewSegmentView(ChatMessage, ViewHost) SegmentView {
 	return nil
 }
 
-// TestBuildTranscript_KeepsTheLastRows checks that a long session loaded
-// inline shows the rows of its last messages alone: TailRows of them at
-// least, and no row that the rows under it leave out of them.
-func TestBuildTranscript_KeepsTheLastRows(t *testing.T) {
-	msgs := longSession(200, 3)
+// assertLastTurns checks that ui's transcript shows the prompts of the last
+// kept of turns turns, as longSession names them, and no earlier one, and
+// starts with the first row of the first of them.
+func assertLastTurns(t *testing.T, ui *UI, turns, kept int) {
+	t.Helper()
+	first := max(turns-kept, 0)
+	for i := range turns {
+		_, ok := ui.messageWidgets[message.ID(fmt.Sprintf("u%d", i))]
+		if want := i >= first; ok != want {
+			t.Errorf("the transcript shows prompt %d = %v, want %v", i, ok, want)
+		}
+	}
+	cm := ui.messageWidgets[message.ID(fmt.Sprintf("u%d", first))]
+	if cm == nil || len(ui.transcriptRows) == 0 {
+		return
+	}
+	for row := range cm.Rows() {
+		if ui.transcriptRows[0] != row {
+			t.Errorf("the transcript starts with %s, want the first row of prompt %d", ui.transcriptRows[0].ID(), first)
+		}
+		break
+	}
+}
+
+// TestBuildTranscript_KeepsTheLastTurns checks that a long session loaded
+// inline shows its last TailTurns turns alone, from the prompt of the first
+// of them.
+func TestBuildTranscript_KeepsTheLastTurns(t *testing.T) {
+	const turns = 200
+	msgs := longSession(turns, 3)
 	ui := loadSession(t, true, msgs)
 
-	height := ui.TranscriptHeight()
-	if height < TailRows {
-		t.Errorf("the transcript takes %d rows, want %d at least", height, TailRows)
-	}
-	rows := ui.transcriptRows
-	if under := RowBottom(rows[len(rows)-1]) - RowBottom(rows[0]); under >= TailRows {
-		t.Errorf("the rows under the first take %d rows, want fewer than %d", under, TailRows)
-	}
-	if _, ok := ui.messageWidgets["u0"]; ok {
-		t.Error("the transcript shows the first prompt, want it left out")
-	}
+	assertLastTurns(t, ui, turns, TailTurns)
 	if _, ok := ui.messageWidgets[msgs[len(msgs)-1].ID]; !ok {
 		t.Error("the transcript does not show the last reply")
 	}
@@ -305,9 +320,9 @@ func TestBuildTranscript_KeepsTheLastRows(t *testing.T) {
 	}
 }
 
-// TestBuildTranscript_Whole checks that a transcript is built whole when its
-// rows add up to fewer than it builds of a long one: TailRows inline, and
-// BuiltScreens screens in fullscreen mode.
+// TestBuildTranscript_Whole checks that a transcript is built whole when it
+// holds no more than it builds of a long one: TailTurns turns inline, and
+// BuiltScreens screens of rows in fullscreen mode.
 func TestBuildTranscript_Whole(t *testing.T) {
 	for _, tt := range []struct {
 		name   string
@@ -316,6 +331,7 @@ func TestBuildTranscript_Whole(t *testing.T) {
 	}{
 		{name: "fullscreen", turns: 5},
 		{name: "inline", inline: true, turns: 5},
+		{name: "inline, TailTurns turns", inline: true, turns: TailTurns},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			msgs := longSession(tt.turns, 3)
@@ -334,8 +350,8 @@ func TestBuildTranscript_Whole(t *testing.T) {
 }
 
 // TestBuildTranscript_BuildsTheLastMessages checks that a long session
-// loaded inline builds the bubbles of about as many messages as it shows,
-// rather than of every message.
+// loaded inline builds the bubbles of the messages it shows alone, rather
+// than of every message.
 func TestBuildTranscript_BuildsTheLastMessages(t *testing.T) {
 	msgs := longSession(2000, 3)
 	ui := newInlineTestUI(t)
@@ -351,13 +367,14 @@ func TestBuildTranscript_BuildsTheLastMessages(t *testing.T) {
 			shown++
 		}
 	}
-	if counter.Built > 3*shown {
-		t.Errorf("the load built %d messages of %d to show %d, want %d at most", counter.Built, len(msgs), shown, 3*shown)
+	if counter.Built > shown {
+		t.Errorf("the load built %d messages of %d to show %d, want %d at most", counter.Built, len(msgs), shown, shown)
 	}
 }
 
-// TestBuildTranscript_ReplyContinues checks that a reply whose first rows a
-// long session loaded inline leaves out takes the steps it goes on with.
+// TestBuildTranscript_ReplyContinues checks that a session loaded inline
+// shows a long reply whole, every step of it, since it leaves out whole turns
+// alone, and that the reply takes the steps it goes on with.
 func TestBuildTranscript_ReplyContinues(t *testing.T) {
 	msgs := longSession(1, 600)
 	ui := loadSession(t, true, msgs)
@@ -365,8 +382,8 @@ func TestBuildTranscript_ReplyContinues(t *testing.T) {
 	if reply == nil {
 		t.Fatal("the transcript does not show the reply")
 	}
-	if slices.Contains(ui.transcriptRows, reply.segments[1].Box) {
-		t.Fatal("the transcript shows the second step of the reply, want its first steps left out")
+	if !slices.Contains(ui.transcriptRows, reply.segments[1].Box) || ui.trimmed {
+		t.Fatalf("the transcript leaves out steps of the reply, trimmed = %v, want every step", ui.trimmed)
 	}
 
 	ui.Apply(ui.service.AddMessage(agentText("next", "one more step")))
@@ -380,12 +397,13 @@ func TestBuildTranscript_ReplyContinues(t *testing.T) {
 }
 
 // TestTrimmedTranscript_Rebuilds checks what a transcript loaded inline
-// without its first rows rebuilds: nothing for a reprint, which puts back
-// committed rows alone, the last TailRows rows when rows were committed too,
-// and the last BuiltScreens screens of rows in fullscreen mode, as a load
-// there builds them.
+// without its first turns rebuilds: nothing for a reprint, which puts back
+// committed rows alone, the last TailTurns turns when rows were committed
+// too, and the last BuiltScreens screens of rows in fullscreen mode, as a
+// load there builds them.
 func TestTrimmedTranscript_Rebuilds(t *testing.T) {
-	msgs := longSession(200, 3)
+	const turns = 200
+	msgs := longSession(turns, 3)
 
 	t.Run("reprint", func(t *testing.T) {
 		ui := loadSession(t, true, msgs)
@@ -399,12 +417,10 @@ func TestTrimmedTranscript_Rebuilds(t *testing.T) {
 		ui := loadSession(t, true, msgs)
 		commitRows(ui, 10)
 		ui.ReprintTranscript()
-		if !ui.trimmed || ui.TranscriptHeight() < TailRows {
-			t.Errorf("trimmed = %v with %d rows, want the last %d rows", ui.trimmed, ui.TranscriptHeight(), TailRows)
+		if !ui.trimmed {
+			t.Error("trimmed = false, want the first turns left out")
 		}
-		if _, ok := ui.messageWidgets["u0"]; ok {
-			t.Error("the reprint shows the first prompt, want the last rows alone")
-		}
+		assertLastTurns(t, ui, turns, TailTurns)
 	})
 	t.Run("fullscreen", func(t *testing.T) {
 		ui := loadSession(t, true, msgs)
@@ -422,18 +438,46 @@ func TestTrimmedTranscript_Rebuilds(t *testing.T) {
 }
 
 // TestSetInlineMode_TrimsTheTranscript checks that a switch from fullscreen
-// to inline keeps the last TailRows rows of the transcript, as a load does.
+// to inline keeps the last TailTurns turns of the transcript, as a load does,
+// whether fullscreen built the rows of every message or of the last ones
+// alone, and that a switch of a transcript of no more turns than that keeps
+// its rows.
 func TestSetInlineMode_TrimsTheTranscript(t *testing.T) {
-	ui := loadSession(t, false, longSession(200, 3))
-
-	ui.SetInlineMode(EventInlineModeSet{Inline: true})
-
-	if _, ok := ui.messageWidgets["u0"]; ok || !ui.trimmed {
-		t.Errorf("inline shows the first prompt = %v, trimmed = %v, want the last rows alone", ok, ui.trimmed)
-	}
-	if height := ui.TranscriptHeight(); height < TailRows {
-		t.Errorf("the transcript takes %d rows, want %d at least", height, TailRows)
-	}
+	const turns = 200
+	t.Run("last rows built", func(t *testing.T) {
+		ui := loadSession(t, false, longSession(turns, 3))
+		ui.SetInlineMode(EventInlineModeSet{Inline: true})
+		if !ui.trimmed {
+			t.Error("trimmed = false, want the first turns left out")
+		}
+		assertLastTurns(t, ui, turns, TailTurns)
+	})
+	t.Run("every row built", func(t *testing.T) {
+		msgs := longSession(turns, 3)
+		ui := newFullscreenTestUI(t)
+		ui.service.state.Messages = msgs
+		for _, m := range msgs {
+			ui.AddMessage(m)
+		}
+		ui.SetInlineMode(EventInlineModeSet{Inline: true})
+		if !ui.trimmed {
+			t.Error("trimmed = false, want the first turns left out")
+		}
+		assertLastTurns(t, ui, turns, TailTurns)
+	})
+	t.Run("short", func(t *testing.T) {
+		msgs := longSession(TailTurns, 3)
+		ui := newFullscreenTestUI(t)
+		ui.service.state.Messages = msgs
+		for _, m := range msgs {
+			ui.AddMessage(m)
+		}
+		rows := slices.Clone(ui.transcriptRows)
+		ui.SetInlineMode(EventInlineModeSet{Inline: true})
+		if !slices.Equal(ui.transcriptRows, rows) || ui.trimmed {
+			t.Errorf("the switch built the transcript again, trimmed = %v, want its rows kept", ui.trimmed)
+		}
+	})
 }
 
 // TestBubbleStart checks where a transcript of the last messages from an

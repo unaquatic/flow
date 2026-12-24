@@ -63,11 +63,11 @@ func (ui *UI) ClearTranscriptRows() {
 // and the widget index all survive the switch. Rows committed to the terminal,
 // and those the transcript was built without, as trimmed records, are not in
 // it, though, so while any are missing, the switch builds the transcript
-// again in the new mode, as RebuildTranscript does.
-// The switch to inline keeps the last TailRows rows, as TrimTranscript keeps
-// them, as BuildTranscript would build it. Like every UI event, this runs on
-// the renderer's event loop, which is where the renderer expects mode
-// changes.
+// again in the new mode, as RebuildTranscript does. So does a switch to
+// inline of a session of more than TailTurns turns, which keeps its last
+// TailTurns turns alone, as BuildTranscript builds them. Like every UI event,
+// this runs on the renderer's event loop, which is where the renderer expects
+// mode changes.
 func (ui *UI) SetInlineMode(e EventInlineModeSet) {
 	if ui.inline == e.Inline {
 		return
@@ -86,7 +86,7 @@ func (ui *UI) SetInlineMode(e EventInlineModeSet) {
 		ui.renderer.Root().Resize(ui.renderer.Width(), ui.renderer.Height())
 	}
 
-	if ui.committed || ui.trimmed {
+	if ui.committed || ui.trimmed || e.Inline && TailStart(ui.service.state.Messages, TailTurns) > 0 {
 		ui.RebuildTranscript()
 	} else {
 		for _, row := range rows {
@@ -95,9 +95,6 @@ func (ui *UI) SetInlineMode(e EventInlineModeSet) {
 		}
 		for cm := range maps.Values(ui.messageWidgets) {
 			cm.SetHolds(e.Inline)
-		}
-		if e.Inline {
-			ui.TrimTranscript(TailRows)
 		}
 	}
 

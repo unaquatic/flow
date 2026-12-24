@@ -337,15 +337,14 @@ func TestBuildEarlier_SwitchesToFullscreen(t *testing.T) {
 }
 
 // TestBuildEarlier_SwitchesToInline checks that a fullscreen transcript that
-// lacks its earlier rows, switched to inline mode, shows the last TailRows
-// rows, as an inline load builds them.
+// lacks its earlier rows, switched to inline mode, shows the last TailTurns
+// turns, as an inline load builds them.
 func TestBuildEarlier_SwitchesToInline(t *testing.T) {
-	ui := loadFullscreen(t, longSession(400, 3))
+	const turns = 400
+	ui := loadFullscreen(t, longSession(turns, 3))
 	ui.SetInlineMode(EventInlineModeSet{Inline: true})
 	if len(ui.earlier) > 0 || !ui.trimmed {
 		t.Errorf("earlier holds %d messages, trimmed = %v, want none and true", len(ui.earlier), ui.trimmed)
 	}
-	if height := ui.TranscriptHeight(); height < TailRows {
-		t.Errorf("the inline transcript takes %d rows, want %d at least", height, TailRows)
-	}
+	assertLastTurns(t, ui, turns, TailTurns)
 }
