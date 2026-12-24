@@ -528,3 +528,32 @@ func TestAppendForkRoot(t *testing.T) {
 		t.Errorf("root fork of a session not stored = %v, want fs.ErrNotExist", err)
 	}
 }
+
+// TestForkMessagesOf checks that the forks of one type are read without those
+// of the others, wherever they hang, and that deleting the message one
+// hangs from deletes it.
+func TestForkMessagesOf(t *testing.T) {
+	ctx := t.Context()
+	store := newTestStore(t)
+	const id = "ses_of"
+	appendAt(t, store, id, "", "msg_1")
+	for _, f := range []struct {
+		parent, id message.ID
+		typ        message.Type
+	}{{"", "msg_title", message.TypeTitling}, {"msg_1", "msg_added", message.TypeAddition}} {
+		msg := message.Content{ID: f.id, Role: message.RoleAgent, Type: f.typ, Parts: []message.ContentPart{message.TextPart{Text: string(f.id)}}}
+		if err := store.AppendFork(ctx, id, f.parent, &msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	added, err := store.ForkMessagesOf(ctx, id, message.TypeAddition)
+	if err != nil || !equal(ids(added), []message.ID{"msg_added"}) || message.PartsText(added[0].Parts) != "msg_added" {
+		t.Errorf("additions = %+v, %v; want msg_added with its part", added, err)
+	}
+	if err := store.DeleteMessage(ctx, id, "msg_1"); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := store.ForkMessagesOf(ctx, id, message.TypeAddition); err != nil || len(added) != 0 {
+		t.Errorf("additions after deleting their message = %v, %v; want none", ids(added), err)
+	}
+}

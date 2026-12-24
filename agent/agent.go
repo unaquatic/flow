@@ -221,34 +221,15 @@ func (a *Agent) EndTurn(ctx context.Context, s *TurnState, err error) error {
 // classified setup failures, each of which it reports as Retrying before it
 // waits the policy's delay for it.
 func (a *Agent) streamWithRetry(ctx context.Context, id message.ID) (StreamResponse, error) {
-	maxAttempts := a.RetryPolicy.EffectiveMaxAttempts()
-
-	var lastErr error
-	for attempt := range maxAttempts {
-		stream, err := a.Providers.Stream(ctx, a.Variant, Request{
+	return Retry(ctx, a.RetryPolicy, func() (StreamResponse, error) {
+		return a.Providers.Stream(ctx, a.Variant, Request{
 			Messages: slices.Clone(a.Messages),
 			Tools:    a.ToolDefinitions,
 			CacheKey: string(a.SessionID),
 		})
-		if err == nil {
-			return stream, nil
-		}
-		lastErr = err
-
-		verdict := Classify(err)
-		if !verdict.Retryable || attempt+1 >= maxAttempts {
-			return nil, err
-		}
-		delay := a.RetryPolicy.DelayFor(err, time.Now())
-		a.Emit(Retrying{MessageID: id, Attempt: attempt + 1, MaxAttempts: maxAttempts, Delay: delay, Reason: verdict.Message, Err: err})
-
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(delay):
-		}
-	}
-	return nil, lastErr
+	}, func(attempt int, delay time.Duration, err error) {
+		a.Emit(Retrying{MessageID: id, Attempt: attempt, MaxAttempts: a.RetryPolicy.EffectiveMaxAttempts(), Delay: delay, Reason: Classify(err).Message, Err: err})
+	})
 }
 
 // Emit reports one event to OnEvent, if a consumer is attached.

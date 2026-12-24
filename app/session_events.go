@@ -26,6 +26,9 @@ const (
 	// TypeAgentRetrying identifies a failed request of an agent run that is
 	// sent again.
 	TypeAgentRetrying EventType = "session.agent.retrying"
+	// TypeExtensionFailed identifies an extension that failed to add to a
+	// run's final answer.
+	TypeExtensionFailed EventType = "session.extension.failed"
 	// TypeSessionLoaded identifies a transcript replacement.
 	TypeSessionLoaded EventType = "session.loaded"
 	// TypeSessionUpdated identifies a change to a session as the session
@@ -71,7 +74,9 @@ func (c PartChange) MarshalJSON() ([]byte, error) {
 
 // EventPartStarted adds a part to a message in progress: the first chunk of a
 // text or reasoning block, a tool call the model began, a snapshot, pending
-// while it takes long, or the usage of the response.
+// while it takes long, or the usage of the response. It also adds the parts
+// of each extension.AnswerHook to the run's final answer, after that
+// message's EventMessageEnded and before the run's EventAgentEnded.
 type EventPartStarted struct{ PartChange }
 
 func (EventPartStarted) EventType() EventType { return TypePartStarted }
@@ -154,6 +159,22 @@ type EventAgentRetrying struct {
 }
 
 func (EventAgentRetrying) EventType() EventType { return TypeAgentRetrying }
+
+// EventExtensionFailed reports that an extension.AnswerHook failed to add to
+// the run's final answer. The answer is whole and stored without it, and the
+// run goes on to end as it would have. It comes between the answer's
+// EventMessageEnded and the run's EventAgentEnded, and is not stored.
+type EventExtensionFailed struct {
+	EventBase
+	// MessageID identifies the answer.
+	MessageID message.ID `json:"message_id"`
+	// Extension is the name of the extension.
+	Extension string `json:"extension"`
+	// Error is the failure.
+	Error Error `json:"error"`
+}
+
+func (EventExtensionFailed) EventType() EventType { return TypeExtensionFailed }
 
 // EventSessionLoaded contains the messages of a session's active branch, which
 // replace a consumer's visible transcript.

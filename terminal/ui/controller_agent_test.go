@@ -26,6 +26,11 @@ func openReply(id message.ID, d time.Duration) app.Event {
 	return app.EventMessageStarted{EventBase: at(d), Message: app.Message{ID: id, Role: message.RoleAgent}}
 }
 
+// endReply ends reply id, whole and holding parts, d after turnT0.
+func endReply(id message.ID, d time.Duration, parts ...message.ContentPart) app.Event {
+	return app.EventMessageEnded{EventBase: at(d), Message: app.Message{ID: id, Role: message.RoleAgent, Parts: parts}}
+}
+
 // turnsEnded returns the EventTurnEnded events in out.
 func turnsEnded(out []UIEvent) []EventTurnEnded {
 	var ended []EventTurnEnded
@@ -108,6 +113,32 @@ func TestTurnWorked(t *testing.T) {
 			openReply("a1", time.Second),
 			app.EventAgentEnded{EventBase: at(6 * time.Second)},
 		}, want: []EventTurnEnded{{MessageID: "a1", Worked: 6 * time.Second, Outcome: TurnInterrupted}}},
+		// A stop once the answer is whole cuts none of it short, only what
+		// an extension adds to it.
+		{name: "stopped after the answer", stopped: true, events: []app.Event{
+			app.EventAgentStarted{EventBase: at(0)},
+			openPrompt("u1", 0),
+			openReply("a1", time.Second),
+			endReply("a1", 5*time.Second, message.TextPart{Text: "Done."}),
+			app.EventAgentEnded{EventBase: at(6 * time.Second)},
+		}, want: []EventTurnEnded{{MessageID: "a1", Worked: 6 * time.Second}}},
+		// A reply that called tools is no answer: another was to follow it.
+		{name: "stopped after tool calls", stopped: true, events: []app.Event{
+			app.EventAgentStarted{EventBase: at(0)},
+			openPrompt("u1", 0),
+			openReply("a1", time.Second),
+			endReply("a1", 5*time.Second, message.TextPart{Text: "Looking."}, message.ToolPart{Name: "bash", State: message.ToolStateCompleted{}}),
+			app.EventAgentEnded{EventBase: at(6 * time.Second)},
+		}, want: []EventTurnEnded{{MessageID: "a1", Worked: 6 * time.Second, Outcome: TurnInterrupted}}},
+		// An extension that fails to add to the answer fails no turn.
+		{name: "extension failed", events: []app.Event{
+			app.EventAgentStarted{EventBase: at(0)},
+			openPrompt("u1", 0),
+			openReply("a1", time.Second),
+			endReply("a1", 5*time.Second, message.TextPart{Text: "Done."}),
+			app.EventExtensionFailed{EventBase: at(6 * time.Second), MessageID: "a1", Extension: "transform", Error: *failed},
+			app.EventAgentEnded{EventBase: at(6 * time.Second)},
+		}, want: []EventTurnEnded{{MessageID: "a1", Worked: 6 * time.Second}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -203,6 +234,44 @@ func TestTurnFailedError(t *testing.T) {
 				t.Errorf("reply %s records error %+v, want %+v", tt.reply, m.Error, failed)
 			}
 		})
+	}
+}
+
+// TestExtensionFailedError checks that the error of an extension that failed
+// to add to an answer shows last in the answer, under the extension's name,
+// is recorded there for a rebuild once the run ends, and pauses no queue.
+func TestExtensionFailedError(t *testing.T) {
+	failed := app.Error{Code: app.CodeProviderError, Message: "provider-a response error (529)"}
+	s := &Service{state: &UIState{}}
+	var out []UIEvent
+	for _, ev := range []app.Event{
+		app.EventAgentStarted{EventBase: at(0)},
+		openPrompt("u1", 0),
+		openReply("a1", time.Second),
+		endReply("a1", 5*time.Second, message.TextPart{Text: "Done."}),
+		app.EventExtensionFailed{EventBase: at(6 * time.Second), MessageID: "a1", Extension: "transform", Error: failed},
+		app.EventAgentEnded{EventBase: at(6 * time.Second)},
+	} {
+		out = append(out, s.ApplyAgentEvent(ev)...)
+	}
+	want := ErrorPart{Err: failed, From: "transform"}
+	updates := 0
+	for _, ev := range out {
+		if e, ok := ev.(EventMessageUpdated); ok && e.Msg.Error != nil {
+			updates++
+			if parts := e.Msg.ShownParts(); parts[len(parts)-1] != want {
+				t.Errorf("answer shows %+v, want the extension's error last", parts)
+			}
+		}
+	}
+	if updates != 2 {
+		t.Errorf("%d updates show the error, want the failure's and the turn's end", updates)
+	}
+	if m, _ := s.LastMessage(); m.Error == nil || *m.Error != failed || m.ErrorFrom != "transform" {
+		t.Errorf("answer records %+v from %q, want the error of transform", m.Error, m.ErrorFrom)
+	}
+	if s.state.QueuePaused {
+		t.Error("the queue is paused, want it to go on")
 	}
 }
 

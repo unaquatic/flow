@@ -16,6 +16,8 @@ import (
 	"github.com/unaquatic/flow/extension/titling"
 	"github.com/unaquatic/flow/extension/tools"
 	toolsui "github.com/unaquatic/flow/extension/tools/ui"
+	"github.com/unaquatic/flow/extension/transform"
+	transformui "github.com/unaquatic/flow/extension/transform/ui"
 	"github.com/unaquatic/flow/terminal/ui"
 )
 
@@ -38,7 +40,7 @@ func extensionsWith(toolsLoad extension.Load, noSkills bool) []extension.Load {
 	if !noSkills {
 		loads = append(loads, skills.Load)
 	}
-	return append(loads, snapshot.Load, titling.Load)
+	return append(loads, snapshot.Load, titling.Load, transform.Load)
 }
 
 // noSkillsFlag binds --no-skills, which loads no skills, to noSkills.
@@ -59,5 +61,7 @@ func views(ctx context.Context, a *app.App) []ui.Extension {
 	if s, ok := extension.Find[*snapshot.Extension](a.Extensions()); ok {
 		out = append(out, snapshotui.New(ctx, s))
 	}
-	return append(out, demoui.New())
+	// Stored replies keep their transformed text, so it shows whether or not
+	// the transform extension is on.
+	return append(out, transformui.New(), demoui.New())
 }

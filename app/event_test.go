@@ -66,6 +66,7 @@ func testEvents() []eventCase {
 		{EventAgentEnded{EventBase: base, Error: &failed}, TypeAgentEnded},
 		{EventAgentRetrying{EventBase: base, MessageID: "msg_1", Attempt: 1, MaxAttempts: 5, RetryAt: base.Timestamp.Add(3 * time.Second),
 			Reason: "rate limited", Error: NewError(CodeProviderError, "provider-a: 429 Too Many Requests")}, TypeAgentRetrying},
+		{EventExtensionFailed{EventBase: base, MessageID: "msg_1", Extension: "transform", Error: failed}, TypeExtensionFailed},
 		{EventSessionLoaded{EventBase: base, Messages: []Message{{Content: root}, {Content: full, Branch: at}}}, TypeSessionLoaded},
 		{EventSessionLoaded{EventBase: base}, TypeSessionLoaded},
 		{EventSessionUpdated{EventBase: base, Title: "fix the tests", CreatedAt: root.CreatedAt, UpdatedAt: full.CreatedAt}, TypeSessionUpdated},

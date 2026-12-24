@@ -40,20 +40,30 @@ func (m Message) MarshalJSON() ([]byte, error) {
 }
 
 // Messages returns the messages of the session's active branch, from its
-// root, each at its position among the alternatives at a fork. A session
-// with no messages, such as one not stored yet, has an empty list.
+// root, each at its position among the alternatives at a fork, with the
+// parts that extensions added to it, as extension.AnswerHook describes,
+// after its own. A session with no messages, such as one not stored yet, has
+// an empty list.
 func (s Session) Messages() ([]Message, error) {
 	branch, err := s.app.sessions.Branch(s.ctx, s.id)
 	if err != nil {
 		return nil, err
 	}
+	if branch, err = s.withAdditions(branch); err != nil {
+		return nil, err
+	}
 	return s.located(branch)
 }
 
-// Message returns one message of the session. Its position at a fork is
-// known only while it is on the session's active branch.
+// Message returns one message of the session, with the parts Messages gives
+// it. Its position at a fork is known only while it is on the session's
+// active branch.
 func (s Session) Message(id message.ID) (Message, error) {
 	m, err := s.app.sessions.Message(s.ctx, s.id, id)
+	if err != nil {
+		return Message{}, err
+	}
+	whole, err := s.withAdditions([]message.Content{*m})
 	if err != nil {
 		return Message{}, err
 	}
@@ -65,7 +75,7 @@ func (s Session) Message(id message.ID) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	return Message{Content: *m, Branch: at[id]}, nil
+	return Message{Content: whole[0], Branch: at[id]}, nil
 }
 
 // located returns the messages of branch, one of the session's branches,

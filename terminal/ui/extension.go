@@ -11,7 +11,8 @@ import (
 // message, such as the changes a turn made. It is the terminal side of an
 // extension.Extension, which adds the parts to the messages. Either method
 // returns nil for none. An Extension that implements ToolFormatter also
-// describes how the calls of the tools it knows show, and one that implements
+// describes how the calls of the tools it knows show, one that implements
+// TextExtension shows parts as text, and one that implements
 // CommandExtension adds slash commands. Options.Extensions lists the
 // extensions the UI runs with.
 type Extension interface {
@@ -29,7 +30,7 @@ type Extension interface {
 // Ctrl+O and /config show it as they show the calls, and it stacks right
 // under a row above it while it shows as a row. A part the views of no
 // extension show is shown as Markdown, or not at all when it is
-// message.Metadata.
+// message.Metadata, unless a TextExtension shows it as text.
 type PartView interface {
 	render.Renderable
 	// SetPart shows part, a new form of the part the view was made for.
@@ -98,6 +99,30 @@ type CommandExtension interface {
 	// SlashCommands returns the commands the extension adds, in the order
 	// the menu offers them.
 	SlashCommands() []SlashCommand
+}
+
+// TextExtension is an Extension that shows some of its parts as text of the
+// message that holds them, which the transcript draws, marks and exports as
+// it does the message's own text.
+type TextExtension interface {
+	Extension
+	// PartText returns the Markdown that part shows as, and reports whether
+	// the extension shows part as text.
+	PartText(part message.ContentPart) (string, bool)
+}
+
+// PartText returns the Markdown that part shows as among exts, a bubble's
+// extensions: that of the first TextExtension that shows part as text. It
+// reports whether there is one.
+func PartText(part message.ContentPart, exts []Extension) (string, bool) {
+	for _, e := range exts {
+		if t, ok := e.(TextExtension); ok {
+			if text, ok := t.PartText(part); ok {
+				return text, true
+			}
+		}
+	}
+	return "", false
 }
 
 // ToolFormatter is an Extension that describes how the calls of the tools it

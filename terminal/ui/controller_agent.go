@@ -107,10 +107,39 @@ func (s *Service) EndMessage(msg message.Content) (ChatMessage, bool) {
 	return *m, usage
 }
 
+// Answers reports whether e ends the final answer of a run: a reply that is
+// whole, and makes no tool calls for another to follow. A stop after it cuts
+// short what the app's extensions add to it alone.
+func Answers(e app.EventMessageEnded) bool {
+	return e.Message.Role == message.RoleAgent && !e.Stopped && e.Error == nil &&
+		!slices.ContainsFunc(e.Message.Parts, func(p message.ContentPart) bool {
+			_, call := p.(message.ToolPart)
+			return call
+		})
+}
+
+// ShowExtensionError shows the error of e under the answer that its
+// extension failed to add to, as the error of a failed reply shows, and
+// records it there, so that a rebuild of the transcript shows it again. The
+// answer's turn is not failed by it.
+func (s *Service) ShowExtensionError(e app.EventExtensionFailed) []UIEvent {
+	i := slices.IndexFunc(s.state.Messages, func(m ChatMessage) bool { return m.ID == e.MessageID })
+	if i < 0 {
+		return nil
+	}
+	m := &s.state.Messages[i]
+	m.Error, m.ErrorFrom = new(e.Error), e.Extension
+	msg := *m
+	msg.Parts = slices.Clone(m.Parts)
+	msg.Live = slices.Clone(m.Live)
+	msg.Usage = message.Usage{}
+	return []UIEvent{EventMessageUpdated{Msg: msg}}
+}
+
 // StartTurn opens a turn of the active session at start, whose messages are
 // those added from now on.
 func (s *Service) StartTurn(start time.Time) {
-	s.state.TurnStart, s.state.TurnFrom = start, len(s.state.Messages)
+	s.state.TurnStart, s.state.TurnFrom, s.state.Answered = start, len(s.state.Messages), false
 }
 
 // EndTurn closes the turn in progress at end, which ended as outcome says,
@@ -136,7 +165,7 @@ func (s *Service) EndTurn(end time.Time, outcome TurnOutcome, err *app.Error) []
 	last.Outcome = outcome
 	last.EndsTurn = true
 	if err != nil {
-		last.Error = new(*err)
+		last.Error, last.ErrorFrom = new(*err), ""
 	}
 	msg := *last
 	msg.Parts = slices.Clone(last.Parts)
@@ -183,6 +212,7 @@ func (s *Service) ApplyAgentEvent(ev app.Event) []UIEvent {
 
 	case app.EventMessageEnded:
 		// A failed message shows its error through the run's end.
+		s.state.Answered = Answers(e)
 		update := ChatMessageOf(e.Message.Content)
 		ended, usage := s.EndMessage(e.Message.Content)
 		update.Window = ended.Window
@@ -190,6 +220,9 @@ func (s *Service) ApplyAgentEvent(ev app.Event) []UIEvent {
 		if usage {
 			out = append(out, s.UpdateUsage()...)
 		}
+
+	case app.EventExtensionFailed:
+		out = s.ShowExtensionError(e)
 
 	case app.EventAgentStarted:
 		s.StartTurn(e.Timestamp)
@@ -209,7 +242,7 @@ func (s *Service) ApplyAgentEvent(ev app.Event) []UIEvent {
 		switch {
 		case e.Error != nil:
 			outcome = TurnFailed
-		case s.state.Stopped:
+		case s.state.Stopped && !s.state.Answered:
 			outcome = TurnInterrupted
 		}
 		s.state.Stopped = false

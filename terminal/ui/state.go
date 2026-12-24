@@ -46,6 +46,9 @@ type ChatMessage struct {
 	// ended with, which shows after its parts, as ShownParts gives them, or
 	// is nil. It is not stored with the message.
 	Error *app.Error
+	// ErrorFrom names the extension that Error is of, when it failed to add
+	// to a message that did not fail itself, or is empty.
+	ErrorFrom string
 	// Provider is the provider of the model variant that produced the
 	// message, or that a prompt was sent to, as [message.Content.Provider]
 	// names it.
@@ -130,7 +133,7 @@ func (m ChatMessage) ShownParts() []message.ContentPart {
 	if m.Error == nil {
 		return m.Parts
 	}
-	return append(slices.Clip(m.Parts), ErrorPart{Err: *m.Error})
+	return append(slices.Clip(m.Parts), ErrorPart{Err: *m.Error, From: m.ErrorFrom})
 }
 
 // Variant returns the model variant that produced the message, or that a
@@ -725,8 +728,13 @@ type UIState struct {
 	// progress.
 	TurnFrom int
 	// Stopped reports that Service.Stop stopped the run in progress, so that
-	// its turn ends as interrupted. Service.StartRun and the run's end clear it.
+	// its turn ends as interrupted, unless it was Answered. Service.StartRun
+	// and the run's end clear it.
 	Stopped bool
+	// Answered reports that the message that ended last is the final answer
+	// of the turn in progress, as Answers finds it, so that a stop now cuts
+	// nothing of the answer.
+	Answered bool
 	// Working reports whether the indicator shows how long the turn in
 	// progress has taken, which Service.TickIndicator keeps current.
 	Working bool

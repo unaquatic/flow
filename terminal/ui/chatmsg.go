@@ -1189,7 +1189,8 @@ func (cm *ChatMessageBox) NewContentPart(part message.ContentPart) render.Render
 		}
 		return view
 	}
-	if _, ok := part.(message.Metadata); ok || part.PartType() == message.TypeToolSet {
+	_, text := PartText(part, cm.Extensions)
+	if _, ok := part.(message.Metadata); !text && (ok || part.PartType() == message.TypeToolSet) {
 		// Metadata that no extension shows keeps its place among the parts,
 		// unseen, as do the tools a system message holds, which the model
 		// is sent apart from the text.
@@ -1229,11 +1230,15 @@ func (cm *ChatMessageBox) NewContentPart(part message.ContentPart) render.Render
 	return sm
 }
 
-// ContentText returns part as Markdown, as FormatContentPart formats it, and
-// for the text of a prompt as PromptMarkdown keeps its line breaks: a prompt
-// shows as it was typed or pasted, while a reply's text follows Markdown,
-// which joins the lines of a paragraph.
+// ContentText returns part as Markdown, as the bubble's extensions show it as
+// text, or else as FormatContentPart formats it, and for the text of a prompt
+// as PromptMarkdown keeps its line breaks: a prompt shows as it was typed or
+// pasted, while a reply's text follows Markdown, which joins the lines of a
+// paragraph.
 func (cm *ChatMessageBox) ContentText(part message.ContentPart) string {
+	if text, ok := PartText(part, cm.Extensions); ok {
+		return text
+	}
 	text := FormatContentPart(part)
 	if _, ok := part.(message.TextPart); ok && cm.role == message.RoleUser {
 		return PromptMarkdown(text)

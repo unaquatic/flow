@@ -22,6 +22,9 @@ const ErrorPartID message.PartID = "error"
 type ErrorPart struct {
 	// Err is the error the message failed with.
 	Err app.Error
+	// From names the extension that failed to add to the message, whose
+	// error Err then is, or is empty when the message itself failed.
+	From string
 }
 
 // PartType returns TypeError.
@@ -91,13 +94,17 @@ func NewErrorView(p ErrorPart, theme *style.Theme, shape MarkerShape) *ErrorView
 	return v
 }
 
-// SetPart shows part, when it is an ErrorPart.
+// SetPart shows part, when it is an ErrorPart, its error's line after the
+// name of the extension it is From, if any, such as "transform: ".
 func (v *ErrorView) SetPart(part message.ContentPart) {
 	p, ok := part.(ErrorPart)
 	if !ok {
 		return
 	}
 	ind := ErrorIndicator(p.Err)
+	if p.From != "" {
+		ind.Text = p.From + ": " + ind.Text
+	}
 	v.Label.SetStyledContent(IndicatorText(ind, v.Theme.Danger))
 	v.Detail.SetGone(ind.Detail == "")
 	if ind.Detail != "" {

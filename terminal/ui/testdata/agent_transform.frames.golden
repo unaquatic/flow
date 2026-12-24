@@ -1,0 +1,49 @@
+=== text ===
+|■ fix the divide test                   |
+|                                        |
+|■ Fixed the divide-by-zero check.       |
+|                                        |
+|■ Dividing by zero now returns an       |
+|  error instead of crashing.            |
+|                                        |
+|  - The tests pass.                     |
+|                                        |
+|■ Worked 39s                            |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+=== fg ===
+|A AAA AAA AAAAAA AAAA                   |
+|                                        |
+|B AAAAA AAA AAAAAAAAAAAAAA AAAAAA       |
+|                                        |
+|B AAAAAAAA AA AAAA AAA AAAAAAA AA       |
+|  BBBBB AAAAAAA AA AAAAAAAAA            |
+|                                        |
+|  B AAA AAAAA AAAAA                     |
+|                                        |
+|C CCCCCC CCC                            |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+=== attrs ===
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|  BBBBB                                 |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+=== legend ===
+A #e6e6e6
+B #eb7513
+C #8a8a8a

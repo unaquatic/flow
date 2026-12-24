@@ -29,7 +29,7 @@ func (s *Service) ShowTree() []UIEvent {
 // OpenTree opens tree in the banner, searched from the emptied input.
 func (s *Service) OpenTree(tree app.Tree) []UIEvent {
 	s.OpenBanner(TreeBanner)
-	s.state.Tree = NewSessionTree(tree)
+	s.state.Tree = NewSessionTree(tree, s.Extensions...)
 	return s.TreeShown()
 }
 

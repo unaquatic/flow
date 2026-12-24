@@ -1,13 +1,10 @@
 package app
 
 import (
-	"cmp"
 	"context"
 	"math"
-	"slices"
 	"strings"
 
-	"github.com/unaquatic/flow/agent"
 	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/flow/extension"
 )
@@ -106,7 +103,8 @@ func (s Session) title(p extension.Prompt, prompts []string) {
 		log.Warn("read the session to title", "err", err)
 		return
 	}
-	t := extension.Titling{Prompt: p, Prompts: prompts, Title: stored.Title, Reply: s.reply(p, prompts)}
+	t := extension.Titling{Prompt: p, Prompts: prompts, Title: stored.Title,
+		Reply: s.reply(message.TypeTitling, p.Model, strings.Join(prompts, "\n\n"), sendOnce)}
 	for hook := range extension.Hooks[extension.TitleHook](s.app.extensions) {
 		title, err := hook.Title(s.ctx, t)
 		if s.ctx.Err() != nil {
@@ -128,67 +126,5 @@ func (s Session) title(p extension.Prompt, prompts []string) {
 		}
 		log.Info("session titled", "extension", hook.Name(), "title", title)
 		return
-	}
-}
-
-// reply returns the extension.Reply that asks a model, afresh, to title
-// the session after prompt p: its request is TitlingRequest's messages, of
-// the system message it is given and prompts, the text of the prompts on
-// the session's branch, as they are stored, with the tools their tool set
-// leaves, which are none, and none of the session's conversation, under
-// the session's cache key. It stores those messages and the reply, with
-// the usage the provider reported, as a chain of message.TypeTitling of
-// its own in the session: a root linked to no message of the
-// conversation, nor to any other titling.
-func (s Session) reply(p extension.Prompt, prompts []string) extension.Reply {
-	return func(ctx context.Context, model, system string) (*agent.Response, error) {
-		v, err := s.app.Models().Resolve(cmp.Or(model, p.Model))
-		if err != nil {
-			return nil, err
-		}
-		stored := TitlingRequest(system, prompts, v)
-		var msgs []agent.Message
-		for _, m := range stored {
-			msgs = append(msgs, agent.Message{Role: m.Role, Content: m.Parts})
-		}
-		tools, _ := agent.ToolsIn(msgs)
-		resp, err := s.app.providers.Generate(ctx, v, agent.Request{
-			Messages: msgs,
-			Tools:    tools,
-			CacheKey: string(s.id),
-		})
-		if err != nil {
-			return nil, err
-		}
-		reply := &message.Content{ID: message.NewID(), Role: message.RoleAgent, Parts: slices.Clone(resp.Message.Content), Provider: v.Provider, Model: v.Ref(), Type: message.TypeTitling}
-		if u := message.Usage(resp.Usage); !u.IsZero() {
-			reply.Parts = append(reply.Parts, message.UsagePart{ID: message.NewPartID(), Usage: u})
-		}
-		stored = append(stored, reply)
-		if err := s.app.sessions.AppendFork(ctx, s.id, "", stored...); err != nil {
-			s.Logger().Warn("store the titling", "message", p.MessageID, "err", err)
-		}
-		return resp, nil
-	}
-}
-
-// TitlingRequest returns the messages of a titling's request, of
-// message.TypeTitling, as the session stores them, in the form the
-// conversation stores its own: a system message of system, in an
-// InstructionsTag section, as SystemInstruction writes the configuration's
-// instructions, and of an empty message.ToolSetPart, which leaves the model
-// no tools; and a user message of prompts, separated by blank lines, of
-// model variant v, as a prompt names the variant it was sent to. A blank
-// system leaves the system message the tool set alone.
-func TitlingRequest(system string, prompts []string, v agent.Variant) []*message.Content {
-	var sys []message.ContentPart
-	if text := Section(InstructionsTag, system); text != "" {
-		sys = append(sys, message.TextPart{ID: message.NewPartID(), Text: text})
-	}
-	sys = append(sys, toolSetPart([]agent.ToolDefinition{}))
-	user := []message.ContentPart{message.TextPart{ID: message.NewPartID(), Text: strings.Join(prompts, "\n\n")}}
-	return []*message.Content{
-		{ID: message.NewID(), Role: message.RoleSystem, Parts: sys, Type: message.TypeTitling},
-		{ID: message.NewID(), Role: message.RoleUser, Parts: user, Provider: v.Provider, Model: v.Ref(), Type: message.TypeTitling},
 	}
 }

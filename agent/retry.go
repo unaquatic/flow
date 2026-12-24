@@ -128,6 +128,27 @@ type Policy struct {
 	Delay time.Duration
 }
 
+// Retry calls send until it succeeds, fails with an error that Classify finds
+// is not transient, or has been called as often as p allows, and returns what
+// its last call did. Before it waits for p's delay to call send again, it
+// tells retrying the number of the attempt that failed, from 1, the delay,
+// and the error. It returns ctx's error once ctx ends while it waits.
+func Retry[T any](ctx context.Context, p Policy, send func() (T, error), retrying func(attempt int, delay time.Duration, err error)) (T, error) {
+	for attempt := 1; ; attempt++ {
+		v, err := send()
+		if err == nil || attempt >= p.EffectiveMaxAttempts() || !Classify(err).Retryable {
+			return v, err
+		}
+		delay := p.DelayFor(err, time.Now())
+		retrying(attempt, delay, err)
+		select {
+		case <-ctx.Done():
+			return v, ctx.Err()
+		case <-time.After(delay):
+		}
+	}
+}
+
 // EffectiveMaxAttempts returns MaxAttempts or the default.
 func (p Policy) EffectiveMaxAttempts() int {
 	if p.MaxAttempts > 0 {

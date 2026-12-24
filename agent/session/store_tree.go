@@ -70,6 +70,15 @@ FROM messages m
 WHERE m.session_id = ? AND m.type != 'chat'
 ORDER BY m.seq, mp.seq`
 
+// forkMessagesOfSQL selects the messages of a session's forks of one type,
+// as forkMessagesSQL selects those of every type.
+const forkMessagesOfSQL = `
+SELECT ` + messageColumns + `, ` + partColumns + `
+FROM messages m
+` + partsJoinSQL + `
+WHERE m.session_id = ? AND m.type = ?
+ORDER BY m.seq, mp.seq`
+
 // forkChildrenSQL selects the children of one message of one type with
 // their parts.
 const forkChildrenSQL = `
@@ -207,6 +216,17 @@ func (s *Store) Messages(ctx context.Context, sessionID message.SessionID) ([]me
 // fork, which precedes it.
 func (s *Store) ForkMessages(ctx context.Context, sessionID message.SessionID) ([]message.Content, error) {
 	rows, err := s.db.QueryContext(ctx, forkMessagesSQL, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return scanMessages(rows)
+}
+
+// ForkMessagesOf returns every message of the session's forks of type t, as
+// ForkMessages returns those of every type. It reads the parts of those
+// messages alone.
+func (s *Store) ForkMessagesOf(ctx context.Context, sessionID message.SessionID, t message.Type) ([]message.Content, error) {
+	rows, err := s.db.QueryContext(ctx, forkMessagesOfSQL, sessionID, string(t))
 	if err != nil {
 		return nil, err
 	}
