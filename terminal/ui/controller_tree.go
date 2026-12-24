@@ -113,7 +113,7 @@ func (s *Service) ChooseTreeRow() []UIEvent {
 	}
 	e := row.Entry
 	if e.Hidden() {
-		return s.ShowToast(fmt.Sprintf("A %s message is not part of the conversation", e.Type))
+		return s.ShowToast(fmt.Sprintf("This %s message is not part of the conversation", e.Type))
 	}
 	closed := s.CancelBanner()
 	s.Stop()

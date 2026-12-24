@@ -41,11 +41,6 @@ const (
 	DefaultStartTimeout = time.Minute
 )
 
-// ProcessesPerConversation is how many processes one conversation keeps:
-// its turns, and a request beside them, such as the one that titles a
-// session.
-const ProcessesPerConversation = 2
-
 // Options configures the processes of Sessions, and where the provider
 // reads the login their requests go with, as ReadLogin reads it. The zero
 // Options runs the claude command that CLI finds, in the current directory,

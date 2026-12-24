@@ -239,20 +239,58 @@ func TestStream_SideRequest(t *testing.T) {
 	}
 }
 
-// TestEvict checks which idle sessions stop beyond the limits: of a
-// conversation, the one with the shortest history, though it ran last, as
-// a session's title has; and of all, the least recently used.
+// TestStream_Once checks that a request that is Once, as those that title a
+// session and transform its replies, stops its process once it has answered,
+// and that the conversation it is beside goes on in its own, from its first
+// turn on, however many there are.
+func TestStream_Once(t *testing.T) {
+	p, logPath := fake(t)
+	once := func(text string) {
+		t.Helper()
+		stream, err := p.Model("model-x").Stream(t.Context(), agent.Request{
+			Messages: []agent.Message{agent.NewSystemMessage("Sum up."), agent.NewUserMessage(text)}, CacheKey: "session-a", Once: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp, err := stream.Collect(); err != nil || resp.Message.TextContent() != "reply 1 to "+text+" (history 0)" {
+			t.Fatalf("reply to %q = %+v, %v; want a new process's first", text, resp, err)
+		}
+	}
+	first := ask(t, p, agent.NewUserMessage("hi"))
+	const beside = 2 * DefaultMaxProcesses
+	for range beside {
+		once("title this")
+		if n := p.Sessions.Len(); n != 1 {
+			t.Fatalf("%d processes left, want the conversation's alone", n)
+		}
+	}
+	second := ask(t, p, agent.NewUserMessage("hi"), first.Message, agent.NewUserMessage("again"))
+	if got := second.Message.TextContent(); got != "reply 2 to again (history 0)" {
+		t.Errorf("next turn = %q, want the first process's second", got)
+	}
+	if n := len(starts(fakeLog(t, logPath))); n != 1+beside {
+		t.Errorf("started %d processes, want one for the conversation and %d beside it", n, beside)
+	}
+}
+
+// TestEvict checks which idle sessions stop beyond the limit: the least
+// recently used, whichever conversation they are of, and no busy one.
 func TestEvict(t *testing.T) {
 	now := time.Now()
-	digests := func(n int) [][32]byte { return make([][32]byte, n) }
-	main := &Session{Key: "a", history: digests(6), used: now.Add(-time.Minute)}
-	title := &Session{Key: "a", history: digests(1), used: now}
-	other := &Session{Key: "b", history: digests(2), used: now.Add(-time.Hour)}
+	busy := &Session{Key: "a", busy: true}
+	old := &Session{Key: "b", used: now.Add(-time.Hour)}
+	branch := &Session{Key: "a", used: now.Add(-time.Minute)}
+	main := &Session{Key: "a", used: now}
 	fresh := &Session{Key: "a", busy: true}
-	s := &Sessions{Options: Options{MaxProcesses: 2}, sessions: []*Session{main, title, other, fresh}}
-	s.evict("a")
-	if !slices.Equal(s.sessions, []*Session{main, fresh}) {
-		t.Errorf("sessions left = %v, want the conversation's turns and the new one", s.sessions)
+	s := &Sessions{Options: Options{MaxProcesses: 4}, sessions: []*Session{busy, main, old, branch, fresh}}
+	s.evict()
+	if want := []*Session{busy, main, branch, fresh}; !slices.Equal(s.sessions, want) {
+		t.Errorf("sessions left = %v, want all but the least recently used", s.sessions)
+	}
+	s.Options.MaxProcesses = 1
+	s.evict()
+	if want := []*Session{busy, fresh}; !slices.Equal(s.sessions, want) {
+		t.Errorf("sessions left = %v, want the busy ones", s.sessions)
 	}
 }
 

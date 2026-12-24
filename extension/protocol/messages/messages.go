@@ -139,7 +139,9 @@ type model struct {
 // them, under InlineToolsBeta, when it holds any it can place; any other
 // request offers req.Tools. A request of a client with Init.Threads goes in
 // the message thread of its conversation, which its CacheKey names, as
-// ThreadPlan.Send sends it.
+// ThreadPlan.Send sends it. One that is Once goes without a thread, which no
+// request would continue, so that a thread the API refuses it, as it may
+// another model than the conversation's, costs the conversation none.
 func (m *model) Stream(ctx context.Context, req agent.Request) (agent.StreamResponse, error) {
 	system, messages := ToMessages(req.Messages)
 	tools, extra := req.Tools, map[string]string(nil)
@@ -175,7 +177,7 @@ func (m *model) Stream(ctx context.Context, req agent.Request) (agent.StreamResp
 		url = m.c.baseURL + "/" + m.name + ":streamRawPredict"
 	}
 	var plan *ThreadPlan
-	if m.c.threads != nil && !m.c.rawPredict {
+	if m.c.threads != nil && !m.c.rawPredict && !req.Once {
 		betas := http.Header{}
 		request.AddHeaders(betas, thinkingHeaders)
 		request.AddHeaders(betas, extra)

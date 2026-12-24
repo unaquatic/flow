@@ -47,7 +47,7 @@ func (s Session) reply(typ message.Type, fallback, text string, retry agent.Poli
 		}
 		tools, _ := agent.ToolsIn(msgs)
 		resp, err := agent.Retry(ctx, retry, func() (*agent.Response, error) {
-			return s.app.providers.Generate(ctx, v, agent.Request{Messages: msgs, Tools: tools, CacheKey: string(s.id)})
+			return s.app.providers.Generate(ctx, v, agent.Request{Messages: msgs, Tools: tools, CacheKey: string(s.id), Once: true})
 		}, func(attempt int, delay time.Duration, err error) {
 			log.Warn("request retrying", "attempt", attempt, "delay", delay, "err", err)
 		})

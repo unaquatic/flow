@@ -37,6 +37,12 @@ type Request struct {
 	// turns of one session. Providers that route by key, as some do,
 	// send them to the same prompt cache. Empty sends no key.
 	CacheKey string
+	// Once marks a request whose conversation ends with its response, such
+	// as the one that titles a session, though its CacheKey may name a
+	// conversation that goes on. A provider that keeps something for the
+	// next request of a conversation, such as a process, keeps nothing for
+	// it.
+	Once bool
 	// Reasoning sets how much the model reasons. Nil sends no reasoning
 	// settings, as for a model not known to reason. [Providers.Stream] sets
 	// it from the catalog for a request that leaves it nil.

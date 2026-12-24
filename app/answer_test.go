@@ -276,6 +276,9 @@ func TestAnswerReply(t *testing.T) {
 	if got, want := texts(gw.StreamCalls[2]), []string{Section(InstructionsTag, answerSystem), "Fixed the check."}; !slices.Equal(got, want) || len(gw.StreamTools[2]) != 0 {
 		t.Errorf("sent %q with %d tools, want %q with none", got, len(gw.StreamTools[2]), want)
 	}
+	if want := []bool{false, true, true}; !slices.Equal(gw.StreamOnce, want) {
+		t.Errorf("requests marked Once = %v, want the hook's alone, %v", gw.StreamOnce, want)
+	}
 	if u := chain[2].Usage(); u.InputTokens != 20 || u.OutputTokens != 2 || variantOf(chain[2]) != variantOf(reply.Content) {
 		t.Errorf("reply stored with usage %+v of %s, want what the provider reported, of the answer's model", u, variantOf(chain[2]))
 	}
