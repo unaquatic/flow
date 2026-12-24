@@ -699,9 +699,8 @@ func TestTranscriptFrames(t *testing.T) {
 			msg.Live = []message.PartID{"a1-text"}
 			ui.AddMessage(msg)
 		}},
-		// Inline, a long session loads the rows of its last messages alone:
-		// from the first row that leaves TailRows rows under it, though it is
-		// a reply's step, without the prompt above it.
+		// Inline, a long session loads its last TailTurns turns alone, from
+		// the prompt of the first of them.
 		{name: "transcript_tail", w: 80, h: 8, add: func(ui *UI) {
 			ui.inline = true
 			ui.LoadTranscript(longSession(200, 4))

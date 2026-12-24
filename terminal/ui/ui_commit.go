@@ -3,22 +3,19 @@ package ui
 import (
 	"slices"
 
+	"github.com/unaquatic/flow/agent/message"
 	"github.com/unaquatic/fluid/layout"
 	"github.com/unaquatic/fluid/render"
 	"github.com/unaquatic/fluid/widget"
 )
 
-// TailRows is the fewest rows the inline transcript holds once built from a
-// session's messages, as BuildTranscript builds it: the last rows of its
-// messages, as few as add up to TailRows, or every row when they add up to
-// fewer. The terminal parses every row it is given into its scrollback,
-// which takes it seconds for a long session, so the scrollback then holds no
-// row above them.
-const TailRows = 1000
-
-// tailBatch is the number of last messages whose rows BuildTranscript builds
-// first, before it knows how many rows a message takes.
-const tailBatch = 64
+// TailTurns is the most turns the inline transcript holds once built from a
+// session's messages, as BuildTranscript builds it: its last turns, each a
+// prompt and the replies to it, or every message of a session with fewer.
+// The terminal parses every row it is given into its scrollback, which takes
+// it seconds for a long session, so the scrollback then holds no row above
+// them.
+const TailTurns = 20
 
 // CommitScrolledRows commits the rows of the inline transcript that scrolled
 // into the terminal's scrollback, as terminal.Renderer's CommitInline picks
@@ -99,19 +96,13 @@ func (ui *UI) RebuildTranscript() {
 }
 
 // BuildTranscript adds the rows of msgs, messages and the notices among them,
-// to the empty transcript: inline the last TailRows of them, as TrimTranscript
-// keeps them, and in fullscreen mode the last BuiltScreens screens of them,
-// as BuildEarlier builds them, leaving the earlier ones for
+// to the empty transcript: inline those of the last TailTurns turns, from
+// where TailStart starts them, and in fullscreen mode the last BuiltScreens
+// screens of them, as BuildEarlier builds them, leaving the earlier ones for
 // BuildEarlierInView to build as the transcript scrolls up to them. A history
 // move builds the transcript again, so that what it costs depends on the
-// last bubbles that fill those screens, which it builds whole, not on how
-// long the session is.
-//
-// Inline, it builds the rows of the last messages alone: first of tailBatch
-// of them, then of as many as those suggest add up to TailRows, and a quarter
-// more, until they do. It so builds about as many rows as it keeps, however
-// long the session, and starts with a message that starts a bubble, as
-// BubbleStart picks it.
+// last turns, or the last bubbles that fill those screens, which it builds
+// whole, not on how long the session is.
 func (ui *UI) BuildTranscript(msgs []ChatMessage) {
 	if !ui.inline {
 		ui.earlier = slices.Clone(msgs)
@@ -119,21 +110,27 @@ func (ui *UI) BuildTranscript(msgs []ChatMessage) {
 		ui.freshBuild = true
 		return
 	}
-	n := min(len(msgs), tailBatch)
-	for {
-		start := BubbleStart(msgs, len(msgs)-n)
-		for _, msg := range msgs[start:] {
-			ui.AddMessage(msg)
-		}
-		height := ui.TranscriptHeight()
-		if start == 0 || height >= TailRows {
-			ui.TrimTranscript(TailRows)
-			return
-		}
-		ui.DropTranscript()
-		built := len(msgs) - start
-		n = max(built+tailBatch, built*TailRows/max(height, 1)*5/4)
+	start := TailStart(msgs, TailTurns)
+	for _, msg := range msgs[start:] {
+		ui.AddMessage(msg)
 	}
+	ui.trimmed = start > 0
+}
+
+// TailStart returns where in msgs a transcript of their last turns turns
+// starts: at the prompt of the first of them, a message of the user's, which
+// starts a bubble of its own, or at the first message when msgs hold no more
+// turns than that.
+func TailStart(msgs []ChatMessage, turns int) int {
+	for i, m := range slices.Backward(msgs) {
+		if m.Notice != nil || m.Role != message.RoleUser {
+			continue
+		}
+		if turns--; turns == 0 {
+			return i
+		}
+	}
+	return 0
 }
 
 // BubbleStart returns where in msgs a transcript of their last messages
@@ -190,35 +187,6 @@ func RowBottom(row *widget.Box) int {
 	n := row.LayoutNode()
 	margin, _ := n.MarginBottom.Resolve(0)
 	return n.Computed.Y + n.Computed.Height + margin
-}
-
-// TrimTranscript drops the first rows of the inline transcript, as
-// DropLeadingRows drops them, as many as leave rows rows at least under
-// them, as the root lays them out now. It records that the transcript then
-// lacks them, though the terminal never showed them.
-func (ui *UI) TrimTranscript(rows int) {
-	ui.renderer.Root().CalculateLayout()
-	last := 0
-	for _, row := range ui.transcriptRows {
-		if row.LayoutNode().Visibility != layout.Gone {
-			last = RowBottom(row)
-		}
-	}
-	drop := 0
-	for i, row := range ui.transcriptRows {
-		if row.LayoutNode().Visibility == layout.Gone {
-			continue
-		}
-		if last-RowBottom(row) < rows {
-			break
-		}
-		drop = i + 1
-	}
-	if drop == 0 {
-		return
-	}
-	ui.DropLeadingRows(drop)
-	ui.trimmed = true
 }
 
 // ReprintTranscript puts back the rows of the transcript committed to the

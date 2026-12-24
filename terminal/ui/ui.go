@@ -131,9 +131,10 @@ type UI struct {
 	// CommitScrolledRows commits them.
 	committed bool
 	// trimmed reports that the transcript was built without the rows of the
-	// earliest messages: inline, which the terminal never showed, as
-	// TrimTranscript leaves them out, and in fullscreen mode, which the user
-	// has not scrolled up to, as earlier holds them.
+	// earliest messages: inline, which the terminal never showed, those
+	// before the last TailTurns turns, as BuildTranscript leaves them out,
+	// and in fullscreen mode, which the user has not scrolled up to, as
+	// earlier holds them.
 	trimmed bool
 	// earlier are the first messages of the transcript, and the notices
 	// among them, whose rows the fullscreen transcript does not hold yet, as
