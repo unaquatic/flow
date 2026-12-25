@@ -372,10 +372,15 @@ func TestTranscriptFrames(t *testing.T) {
 			ui.AddNotice(Notice{Title: HelpTitle, Lines: HelpLines(SlashCommands)})
 		}},
 		// Startup heads the transcript with the product icon, a dark ƒ on
-		// an orange square, and under it the release, the model with its
-		// account, and the directory.
-		{name: "startup", w: 52, h: 15, add: func(ui *UI) {
-			ui.AddNotice(IconNotice(), StartNotice("v1.2.3", StartLines(statusInfo(0), nil)))
+		// an orange square, the release and its platform beside it on one
+		// row, and under it the session info, as /status shows it.
+		{name: "startup", w: 52, h: 16, add: func(ui *UI) {
+			ui.AddNotice(IconNotice("v1.2.3", "darwin/arm64", nil), StatusNotice(statusLines()))
+		}},
+		// A version too long for the terminal, as of a build between
+		// releases, is cut at its edge, which keeps the icon whole.
+		{name: "startup_narrow", w: 40, h: 16, add: func(ui *UI) {
+			ui.AddNotice(IconNotice("v1.2.4-0.20260102030405-0123456789ab", "darwin/arm64", nil), StatusNotice(statusLines()))
 		}},
 		// /new heads the emptied transcript with the new session's /status.
 		{name: "new_chat", h: 12, add: func(ui *UI) {

@@ -193,17 +193,21 @@ func TestStatusNoModel(t *testing.T) {
 	}
 }
 
-// TestStartLines checks that the start notice is titled by the product and
-// its release without the leading v, and shows the model with its
-// provider's ID after it, the model alone without a provider, StatusNone
+// TestIconNotice checks that the product's name, its release and the platform
+// show on one row, beside the first line of the icon, and nothing beside the
+// others.
+func TestIconNotice(t *testing.T) {
+	icon := strings.Split(product.Icon, "\n")
+	icon[0] += "  flow v1.2.3 [darwin/arm64]"
+	if got := plainLines(IconNotice("v1.2.3", "darwin/arm64", nil).Lines); !slices.Equal(got, icon) {
+		t.Errorf("IconNotice =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(icon, "\n"))
+	}
+}
+
+// TestStatusLines_Model checks that the session info shows the model with its
+// provider's ID after it, the model alone without a provider, and StatusNone
 // without a model, and then the directory.
-func TestStartLines(t *testing.T) {
-	if got, want := StartTitle("v1.2.3"), product.DisplayName+" 1.2.3"; got != want {
-		t.Errorf("StartTitle = %q, want %q", got, want)
-	}
-	if got, want := StartTitle("(devel)"), product.DisplayName+" (devel)"; got != want {
-		t.Errorf("StartTitle of a build with no version = %q, want %q", got, want)
-	}
+func TestStatusLines_Model(t *testing.T) {
 	for _, tt := range []struct {
 		provider agent.ProviderID
 		model    string
@@ -213,9 +217,9 @@ func TestStartLines(t *testing.T) {
 		{"", "Unknown [model-x]", "Model     Unknown [model-x]"},
 		{"", "", "Model     " + StatusNone},
 	} {
-		got := plainLines(StartLines(StatusInfo{Provider: tt.provider, Model: tt.model, Directory: "/work/project", Branch: "main"}, nil))
-		if want := []string{tt.want, "Directory /work/project [main]"}; !slices.Equal(got, want) {
-			t.Errorf("provider %q, model %q: start lines = %q, want %q", tt.provider, tt.model, got, want)
+		got := plainLines(StatusLines(StatusInfo{Provider: tt.provider, Model: tt.model, Directory: "/work/project", Branch: "main"}, nil))
+		if want := []string{tt.want, "Directory /work/project [main]"}; len(got) != 4 || !slices.Equal(got[2:], want) {
+			t.Errorf("provider %q, model %q: status lines = %q, want them to end in %q", tt.provider, tt.model, got, want)
 		}
 	}
 }

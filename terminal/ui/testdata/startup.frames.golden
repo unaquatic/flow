@@ -1,5 +1,5 @@
 === text ===
-|        ▄▄▄                                         |
+|        ▄▄▄       flow v1.2.3 [darwin/arm64]        |
 |       ██▀▀                                         |
 |     ▄▄██▄▄                                         |
 |     ▀▀██▀▀                                         |
@@ -8,14 +8,15 @@
 |    ██▄██                                           |
 |     ▀▀▀                                            |
 |                                                    |
-|■ Flow 1.2.3                                        |
+|■ Status                                            |
+|  Session   Fix the login [4229c726c313]            |
+|  Context   20K / 400K 5%                           |
 |  Model     Model A Fast High [provider-a]          |
 |  Directory /work/project [main]                    |
 |                                                    |
 |                                                    |
-|                                                    |
 === fg ===
-|        AAA                                         |
+|        AAA       BBBB BBBBBB CCCCCCCCCCCCCC        |
 |       AAAA                                         |
 |     AAAAAA                                         |
 |     AAAAAA                                         |
@@ -24,10 +25,11 @@
 |    AAAAA                                           |
 |     AAA                                            |
 |                                                    |
-|B BBBB BBBBB                                        |
+|B BBBBBB                                            |
+|  CCCCCCC   BBB BBB BBBBB CCCCCCCCCCCCCC            |
+|  CCCCCCC   BBB B BBBB BB                           |
 |  CCCCC     BBBBB B BBBB BBBB CCCCCCCCCCCC          |
 |  CCCCCCCCC BBBBBBBBBBBBB CCCCCC                    |
-|                                                    |
 |                                                    |
 |                                                    |
 === bg ===
@@ -39,6 +41,7 @@
 |░░░░░░░░░░░░░░░░                                    |
 |░░░░░░░░░░░░░░░░                                    |
 |░░░░░░░░░░░░░░░░                                    |
+|                                                    |
 |                                                    |
 |                                                    |
 |                                                    |

@@ -212,8 +212,15 @@ func TestInitSessionNoticeFirst(t *testing.T) {
 			if tt.messages > 0 {
 				id = message.NewSessionID()
 			}
+			title := UntitledName
 			for range tt.messages {
 				storeMessage(t, a, id)
+			}
+			if tt.messages > 0 {
+				title = "Fix the login"
+				if _, err := a.Session(id).SetTitle(title); err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			var loads []EventSessionLoad
@@ -242,17 +249,19 @@ func TestInitSessionNoticeFirst(t *testing.T) {
 			if !slices.Equal(got, tt.want) {
 				t.Fatalf("loaded transcript = %q, want %q", got, tt.want)
 			}
-			// The icon draws product.Icon, and the start notice under it
-			// names the release, the model and the directory alone.
-			if got := JoinStyledLines(loads[0].Messages[0].Notice.Lines).PlainText(); got != product.Icon {
-				t.Errorf("icon notice =\n%s\nwant\n%s", got, product.Icon)
+			// The icon draws product.Icon, with the release beside it, and
+			// under it is the session info, the same as /status shows.
+			got, want := plainLines(loads[0].Messages[0].Notice.Lines), plainLines(IconNotice(product.Version(), product.Platform(), nil).Lines)
+			if !slices.Equal(got, want) {
+				t.Errorf("icon notice =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
 			start := loads[0].Messages[1].Notice
-			if want := StartTitle(product.Version()); start.Title != want || start.Surface != NoticeBar {
-				t.Errorf("start notice title, surface = %q, %v; want %q, a bar notice", start.Title, start.Surface, want)
+			if start.Title != StatusTitle || start.Surface != NoticeBar {
+				t.Errorf("start notice title, surface = %q, %v; want %q, a bar notice", start.Title, start.Surface, StatusTitle)
 			}
-			if got := plainLines(start.Lines); len(got) != 2 || !strings.HasPrefix(got[0], "Model ") || !strings.HasPrefix(got[1], "Directory ") {
-				t.Errorf("start notice = %q, want the model and then the directory", got)
+			got = plainLines(start.Lines)
+			if len(got) != 4 || !strings.HasPrefix(got[0], "Session   "+title+" [") {
+				t.Errorf("start notice = %q, want the session %q, context, model and directory", got, title)
 			}
 			// A transcript built again from the state shows them in order too.
 			messages := false
@@ -264,6 +273,9 @@ func TestInitSessionNoticeFirst(t *testing.T) {
 			}
 			if id != "" && s.SessionID() != id {
 				t.Errorf("active session = %q, want %q", s.SessionID(), id)
+			}
+			if status, _ := toastOf(s.ShowInfo()[0]); !slices.Equal(got, plainLines(status.Lines)) {
+				t.Errorf("start notice = %q, want /status's, %q", got, plainLines(status.Lines))
 			}
 		})
 	}

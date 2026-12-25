@@ -1,0 +1,56 @@
+=== text ===
+|        ▄▄▄       flow v1.2.4-0.20260102|
+|       ██▀▀                             |
+|     ▄▄██▄▄                             |
+|     ▀▀██▀▀                             |
+|       ██                               |
+|       ██                               |
+|    ██▄██                               |
+|     ▀▀▀                                |
+|                                        |
+|■ Status                                |
+|  Session   Fix the login [4229c726c31  |
+|  Context   20K / 400K 5%               |
+|  Model     Model A Fast High [provide  |
+|  Directory /work/project [main]        |
+|                                        |
+|                                        |
+=== fg ===
+|        AAA       BBBB BBBBBBBBBBBBBBBBB|
+|       AAAA                             |
+|     AAAAAA                             |
+|     AAAAAA                             |
+|       AA                               |
+|       AA                               |
+|    AAAAA                               |
+|     AAA                                |
+|                                        |
+|B BBBBBB                                |
+|  CCCCCCC   BBB BBB BBBBB CCCCCCCCCCCC  |
+|  CCCCCCC   BBB B BBBB BB               |
+|  CCCCC     BBBBB B BBBB BBBB CCCCCCCC  |
+|  CCCCCCCCC BBBBBBBBBBBBB CCCCCC        |
+|                                        |
+|                                        |
+=== bg ===
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|░░░░░░░░░░░░░░░░                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+|                                        |
+=== legend ===
+A #111111
+B #e6e6e6
+C #8a8a8a
+░ #ff5f00
