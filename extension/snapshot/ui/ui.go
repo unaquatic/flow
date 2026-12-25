@@ -78,3 +78,18 @@ func (e *Extension) LoadPatch(box *PatchBox, from, to snapshot.Hash, host ui.Vie
 	box.SetPatch(patch)
 	host.Relayout()
 }
+
+// Patch returns the patch between two trees, as LoadPatch reads it, from
+// Patches when it was read before.
+func (e *Extension) Patch(from, to snapshot.Hash) (string, error) {
+	key := [2]snapshot.Hash{from, to}
+	if patch, ok := e.Patches[key]; ok {
+		return patch, nil
+	}
+	patch, err := e.ReadPatch(e.ctx, from, to)
+	if err != nil {
+		return "", err
+	}
+	e.Patches[key] = patch
+	return patch, nil
+}

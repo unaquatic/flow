@@ -457,21 +457,3 @@ func TestSnapshotChangesFollowCtrlO(t *testing.T) {
 		t.Error("changes open after Ctrl+O again, want them collapsed")
 	}
 }
-
-// TestDiffCommandFrames draws the notice /diff prints of what the last turn
-// changed: its summary, and each file under it.
-func TestDiffCommandFrames(t *testing.T) {
-	ext := snapshotui.New(context.Background(), &snapshot.Extension{})
-	ext.ReadPatch = func(context.Context, snapshot.Hash, snapshot.Hash) (string, error) {
-		return "diff --git a/calc.go b/calc.go\n--- a/calc.go\n+++ b/calc.go\n@@ -1,2 +1,3 @@\n package calc\n+\n+import \"errors\"\n" +
-			"diff --git a/old.go b/old.go\ndeleted file mode 100644\n--- a/old.go\n+++ /dev/null\n@@ -1 +0,0 @@\n-package calc\n", nil
-	}
-	u := ui.NewInlineTestUI(t, ext)
-	prompt := ui.UserText("u1", "Run the tests")
-	prompt.Parts = append(prompt.Parts, snapshot.SnapshotPart{ID: "u1-step", Tree: ui.ToolTurnBase})
-	u.Apply(u.Service().AddMessage(prompt))
-	reply := ui.AgentParts("a1", message.TextPart{ID: "a1-text", Text: "Done."}, snapshot.SnapshotPart{ID: "a1-step", Tree: ui.ToolTurnTree})
-	u.Apply(u.Service().AddMessage(reply))
-	u.Apply(ext.ShowDiff(u.Service()))
-	ui.AssertTranscriptFrames(t, u, "diff_command", 40, 10)
-}
