@@ -16,6 +16,7 @@ import (
 
 	"github.com/unaquatic/flow/config"
 	"github.com/unaquatic/flow/internal/flock"
+	"github.com/unaquatic/flow/product"
 )
 
 // TestIsRelease checks that only versions of tagged, clean builds count as
@@ -24,7 +25,7 @@ func TestIsRelease(t *testing.T) {
 	for v, want := range map[string]bool{
 		"v0.1.0":                               true,
 		"v1.2.3-beta.1":                        true,
-		"(devel)":                              false,
+		product.DevVersion:                     false,
 		"":                                     false,
 		"0.1.0":                                false,
 		"v0.1.0+dirty":                         false,
@@ -51,7 +52,7 @@ func TestNewer(t *testing.T) {
 		{"1.0.0", "v1.0.0-rc.1", true},
 		{"1.0.0-rc.1", "v1.0.0", false},
 		{"bogus", "v0.1.0", false},
-		{"0.2.0", "(devel)", false},
+		{"0.2.0", "bogus", false},
 	} {
 		if got := Newer(tt.latest, tt.current); got != tt.want {
 			t.Errorf("Newer(%q, %q) = %v, want %v", tt.latest, tt.current, got, tt.want)
@@ -299,7 +300,7 @@ func TestAuto(t *testing.T) {
 		{name: "unmanaged", current: "v0.1.0", unmanaged: true, want: Result{Status: StatusAvailable, Version: "v0.2.0"}, ok: true},
 		{name: "current", current: "v0.2.0"},
 		{name: "newer", current: "v0.3.0"},
-		{name: "devel", current: "(devel)"},
+		{name: "devel", current: product.DevVersion},
 		{name: "pseudo", current: "v0.1.1-0.20261010091914-54eabbb75a2d"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -396,11 +397,11 @@ func TestUpdated(t *testing.T) {
 	for _, tt := range []struct {
 		current, want string
 	}{
-		{"v0.1.0", ""},       // first start
-		{"v0.1.0", ""},       // same release, as flow update --force leaves it
-		{"v0.2.0", "v0.2.0"}, // updated
-		{"v0.2.0", ""},       // told once
-		{"(devel)", ""},      // a build from source is not saved
+		{"v0.1.0", ""},           // first start
+		{"v0.1.0", ""},           // same release, as flow update --force leaves it
+		{"v0.2.0", "v0.2.0"},     // updated
+		{"v0.2.0", ""},           // told once
+		{product.DevVersion, ""}, // a build from source is not saved
 		{"v0.2.0", ""},
 		{"v0.1.0", ""}, // an older release, as a reinstall of one leaves it
 		{"v0.3.0", "v0.3.0"},

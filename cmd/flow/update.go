@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"strconv"
-	"strings"
 
 	"github.com/unaquatic/flow/config"
 	"github.com/unaquatic/flow/internal/cmdline"
@@ -55,11 +54,10 @@ var updateCmd = &cmdline.Command[updateOptions]{
 // release for a flow that the install script installed, as
 // update.Updater.Replace does, and otherwise with the package manager that
 // installed flow, whose output it shows only when the install fails. It
-// writes to w what it found and did, versions without their v, each status
-// in bold, as introLine draws it, where w shows colors: on a terminal,
-// "Checking for updates..." while it asks, the download's URL and progress
-// while it downloads, and "Installing update..." while it installs, each on
-// a line that what follows replaces.
+// writes to w what it found and did, each status in bold, as introLine draws
+// it, where w shows colors: on a terminal, "Checking for updates..." while it
+// asks, the download's URL and progress while it downloads, and "Installing
+// update..." while it installs, each on a line that what follows replaces.
 // install runs the install's command, as (*exec.Cmd).Run does, under the
 // install lock, and fails with update.ErrBusy, installing nothing, while
 // another flow installs an update.
@@ -77,7 +75,7 @@ func runUpdate(ctx context.Context, w io.Writer, u *update.Updater, o updateOpti
 	if err != nil {
 		return fail(err)
 	}
-	from, to := displayVersion(u.Current), displayVersion(latest)
+	from, to := u.Current, latest
 	switch {
 	case o.force:
 	case !update.IsRelease(u.Current):
@@ -133,12 +131,6 @@ func runUpdate(ctx context.Context, w io.Writer, u *update.Updater, o updateOpti
 	}
 	fmt.Fprintf(w, "\n%s\n", introLine("Installed successfully", color))
 	return nil
-}
-
-// displayVersion returns v, a version such as v1.2.3, as flow update shows
-// it: without its v, as 1.2.3, and a development build's as it is.
-func displayVersion(v string) string {
-	return strings.TrimPrefix(v, "v")
 }
 
 // downloadProgress returns how far a download of total bytes is when done

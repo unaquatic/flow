@@ -196,7 +196,7 @@ var updateDemoCases = []updateDemo{
 	{name: "interrupted", desc: "A newer release, whose download from GitHub breaks off", current: demoOlder, install: demoInterrupted},
 	{name: "readonly", desc: "A newer release, into a global folder the user cannot write to", current: demoOlder, install: demoReadOnly},
 	{name: "unmanaged", desc: "A newer release, for a flow installed by neither a package manager nor the install script", current: demoOlder, install: demoUnmanaged},
-	{name: "devel", desc: "A development build", current: "(devel)"},
+	{name: "devel", desc: "A development build", current: product.DevVersion},
 }
 
 // updateDemos returns updateDemoCases as the cases of flow demo update.
