@@ -24,14 +24,14 @@ func TestRunDemoUpdate(t *testing.T) {
 		root = real
 	}
 	for _, want := range []string{
-		"# Up to date\n$ flow update\nAlready up to date: 1.2.3\n",
-		"$ flow update --check\nNew update available: 1.2.2 → 1.2.3\n\nUpdate with:\n  flow update\n",
-		"$ flow update\nUpdating 1.2.2 → 1.2.3\n  npm install -g @unaquatic/flow@1.2.3\n\nInstalled successfully\n",
-		"for a flow the install script installed\n$ flow update\nUpdating 1.2.2 → 1.2.3\n\nInstalled successfully\n",
-		"# A newer release, whose download from GitHub breaks off\n$ flow update\nUpdating 1.2.2 → 1.2.3\n\nerror: flow update: download " + demoReleaseURL + ": unexpected EOF\n",
+		"# Up to date\n$ flow update\nAlready up to date: v1.2.3\n",
+		"$ flow update --check\nNew update available: v1.2.2 → v1.2.3\n\nUpdate with:\n  flow update\n",
+		"$ flow update\nUpdating v1.2.2 → v1.2.3\n  npm install -g @unaquatic/flow@1.2.3\n\nInstalled successfully\n",
+		"for a flow the install script installed\n$ flow update\nUpdating v1.2.2 → v1.2.3\n\nInstalled successfully\n",
+		"# A newer release, whose download from GitHub breaks off\n$ flow update\nUpdating v1.2.2 → v1.2.3\n\nerror: flow update: download " + demoReleaseURL + ": unexpected EOF\n",
 		"error: flow update: not writable: " + root + "; run npm install -g @unaquatic/flow@1.2.3\n",
 		"error: flow update: not installed by npm, pnpm or the install script: /usr/local/bin/flow; run curl -fsSL https://aquatic.dev/flow/install | sh\n",
-		"# A development build\n$ flow update\nerror: flow (devel) is a development build, run flow update --force to install\n",
+		"# A development build\n$ flow update\nerror: flow v0.0.0 is a development build, run flow update --force to install\n",
 	} {
 		if !strings.Contains(w.String(), want) {
 			t.Errorf("output lacks %q:\n%s", want, w.String())
@@ -45,7 +45,7 @@ func TestRunDemoUpdate(t *testing.T) {
 	if err := runDemo(t.Context(), &w, false, updateDemos(), []string{"latest"}); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := w.String(), "# Up to date\n$ flow update\nAlready up to date: 1.2.3\n"; got != want {
+	if got, want := w.String(), "# Up to date\n$ flow update\nAlready up to date: v1.2.3\n"; got != want {
 		t.Errorf("latest = %q, want %q", got, want)
 	}
 }

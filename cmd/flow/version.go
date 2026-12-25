@@ -35,7 +35,7 @@ var versionCmd = &cmdline.Command[VersionOptions]{
 type VersionInfo struct {
 	// Name is the application's name.
 	Name string `json:"name"`
-	// Version is its version, such as v1.2.3, or (devel) for a
+	// Version is its version, such as v1.2.3, or v0.0.0 for a
 	// development build.
 	Version string `json:"version"`
 	// Platform is the system and CPU it runs on, such as darwin/arm64.

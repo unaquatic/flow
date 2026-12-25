@@ -123,9 +123,9 @@ func Canonical(v string) string {
 // that of a release build, which updates apply to: a semantic version that
 // is no pseudo-version, as a build of an untagged commit records, and has
 // no build metadata, as the +dirty of a build with uncommitted changes.
-// The "(devel)" of go run and of builds outside a repository is none.
+// The product.DevVersion of go run and of builds outside a repository is none.
 func IsRelease(v string) bool {
-	return semver.IsValid(v) && semver.Build(v) == "" && !module.IsPseudoVersion(v)
+	return v != product.DevVersion && semver.IsValid(v) && semver.Build(v) == "" && !module.IsPseudoVersion(v)
 }
 
 // Newer reports whether latest is a later version than current, either

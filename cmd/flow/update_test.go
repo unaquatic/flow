@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/unaquatic/flow/product"
 	"github.com/unaquatic/flow/update"
 )
 
@@ -47,8 +48,7 @@ func testUpdater(t *testing.T, current string, global bool) *update.Updater {
 	return u
 }
 
-// TestRunUpdate checks what flow update reports, versions without their v,
-// and that it installs a newer release only into a global install of a
+// TestRunUpdate checks what flow update reports, and that it installs a newer release only into a global install of a
 // package manager, showing its command and not its output.
 func TestRunUpdate(t *testing.T) {
 	for _, tt := range []struct {
@@ -57,9 +57,9 @@ func TestRunUpdate(t *testing.T) {
 		opts    updateOptions
 		want    string
 	}{
-		{name: "up to date", current: "v0.2.0", want: "Already up to date: 0.2.0\n"},
+		{name: "up to date", current: "v0.2.0", want: "Already up to date: v0.2.0\n"},
 		{name: "check", current: "v0.1.0", opts: updateOptions{check: true},
-			want: "New update available: 0.1.0 → 0.2.0\n\nUpdate with:\n  flow update\n"},
+			want: "New update available: v0.1.0 → v0.2.0\n\nUpdate with:\n  flow update\n"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var w bytes.Buffer
@@ -75,8 +75,8 @@ func TestRunUpdate(t *testing.T) {
 
 	t.Run("development build", func(t *testing.T) {
 		var w bytes.Buffer
-		err := runUpdate(t.Context(), &w, testUpdater(t, "(devel)", false), updateOptions{}, (*exec.Cmd).Run)
-		if want := "flow (devel) is a development build, run flow update --force to install"; err == nil || err.Error() != want || w.Len() != 0 {
+		err := runUpdate(t.Context(), &w, testUpdater(t, product.DevVersion, false), updateOptions{}, (*exec.Cmd).Run)
+		if want := "flow v0.0.0 is a development build, run flow update --force to install"; err == nil || err.Error() != want || w.Len() != 0 {
 			t.Errorf("runUpdate = %v, wrote %q; want %q and nothing written", err, w.String(), want)
 		}
 	})
@@ -101,7 +101,7 @@ func TestRunUpdate(t *testing.T) {
 		if err := runUpdate(t.Context(), &w, testUpdater(t, "v0.1.0", true), updateOptions{}, (*exec.Cmd).Run); err != nil {
 			t.Fatal(err)
 		}
-		want := "Updating 0.1.0 → 0.2.0\n  npm install -g @unaquatic/flow@0.2.0\n\nInstalled successfully\n"
+		want := "Updating v0.1.0 → v0.2.0\n  npm install -g @unaquatic/flow@0.2.0\n\nInstalled successfully\n"
 		if w.String() != want {
 			t.Errorf("output = %q, want %q", w.String(), want)
 		}
@@ -121,7 +121,7 @@ func TestRunUpdate(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), "flow update: install npm install -g @unaquatic/flow@0.2.0") {
 			t.Errorf("runUpdate = %v, want the install failed", err)
 		}
-		want := "Updating 0.1.0 → 0.2.0\n  npm install -g @unaquatic/flow@0.2.0\n\nnpm ERR! code EACCES\n"
+		want := "Updating v0.1.0 → v0.2.0\n  npm install -g @unaquatic/flow@0.2.0\n\nnpm ERR! code EACCES\n"
 		if w.String() != want {
 			t.Errorf("output = %q, want npm's output after the command, %q", w.String(), want)
 		}

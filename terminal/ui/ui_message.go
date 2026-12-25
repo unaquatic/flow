@@ -427,10 +427,23 @@ func IconLines() iter.Seq[style.StyledText] {
 	}
 }
 
+// IconGap is the number of blank columns between the product icon and what
+// IconNotice shows beside it.
+const IconGap = 2
+
 // IconNotice returns the notice that shows the product icon, IconLines, on
-// the canvas, as the transcript starts with it at startup.
-func IconNotice() Notice {
-	return Notice{Lines: slices.Collect(IconLines()), Surface: NoticeCanvas}
+// the canvas, as the transcript starts with it at startup. Beside its first
+// line it names the release running as flow --version does, on one row: the
+// product's Name, version, as product.Version names it, and platform, as
+// product.Platform does, bracketed and in th's TextMuted, such as
+// "flow v1.2.3 [darwin/arm64]". A nil th uses the default theme.
+func IconNotice(version, platform string, th *style.Theme) Notice {
+	text := style.New().WithFg(textFg).Func()
+	dim := style.New().WithFg(themeOrDefault(th).TextMuted).Func()
+	lines := slices.Collect(IconLines())
+	lines[0].Chunks = append(lines[0].Chunks, style.Plain(strings.Repeat(" ", IconGap)),
+		text(product.Name+" "+version+" "), dim(Tag(platform)))
+	return Notice{Lines: lines, Surface: NoticeCanvas}
 }
 
 // ResumeIndent is the number of columns the resume command is indented by,

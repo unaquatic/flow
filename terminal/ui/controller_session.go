@@ -184,30 +184,6 @@ func DirectoryValue(info StatusInfo, th *style.Theme) []style.TextChunk {
 	return directory
 }
 
-// StartTitle returns the title of the notice that heads the transcript at
-// startup: the product's DisplayName and version, a release as
-// product.Version names it, without its leading v, such as "Flow 1.2.3".
-func StartTitle(version string) string {
-	return product.DisplayName + " " + strings.TrimPrefix(version, "v")
-}
-
-// StartNotice returns the notice that heads the transcript at startup:
-// lines, as StartLines lays them out, titled StartTitle of version.
-func StartNotice(version string, lines []style.StyledText) Notice {
-	return Notice{Lines: lines, Title: StartTitle(version)}
-}
-
-// StartLines returns the rows of the notice that heads the transcript at
-// startup, laid out as StatusLines lays out the session info: the model, as
-// ModelValue shows it, and the working directory, as DirectoryValue writes
-// it. A nil th uses the default theme.
-func StartLines(info StatusInfo, th *style.Theme) []style.StyledText {
-	return LabeledLines([]LabeledRow{
-		{"Model", ModelValue(info, th)},
-		{"Directory", DirectoryValue(info, th)},
-	}, statusLabelWidth, th)
-}
-
 // LabeledRow is a row of a notice laid out as a column of labels and their
 // values, such as the session info.
 type LabeledRow struct {
@@ -264,11 +240,11 @@ func (s *Service) ShowInfo() []UIEvent {
 	return s.AddNotice(StatusNotice(StatusLines(info, nil)))
 }
 
-// ShowStart heads the transcript as flow starts: it reports the release
-// running, product.Version, the terminal's model and the working directory,
-// as StartLines lays them out and StartNotice shows them.
+// ShowStart heads the transcript as flow starts: it shows the product icon
+// with the release running and its platform beside it, as IconNotice does,
+// and under them the session info, as ShowInfo does.
 func (s *Service) ShowStart() []UIEvent {
-	return s.AddNotice(StartNotice(product.Version(), StartLines(s.SessionInfo(), nil)))
+	return slices.Concat(s.AddNotice(IconNotice(product.Version(), product.Platform(), nil)), s.ShowInfo())
 }
 
 // SessionInfo returns the facts the session info shows of the active
@@ -639,12 +615,11 @@ func (s *Service) InitSession(_ context.Context, id message.SessionID) []UIEvent
 			restored = s.RestoreSessionModel()
 		}
 	}
-	// The product icon and the start notice under it head the transcript,
-	// above the messages they follow in. The notice shows once the model is
-	// set, so that it reads it. The update that started this release shows
-	// under it.
+	// The product icon and the session info under it head the transcript,
+	// above the messages they follow in. They show once the model is set, so
+	// that the info reads it. The update that started this release shows
+	// under them.
 	loaded := len(s.state.Messages)
-	s.AddNotice(IconNotice())
 	s.ShowStart()
 	if s.Updated != "" {
 		s.ShowUpdated(s.Updated)
