@@ -154,7 +154,7 @@ func (b *PatchBox) Pending() bool {
 func (b *PatchBox) SetPatch(patch string) {
 	b.Patch = patch
 	files := SplitPatch(patch)
-	b.Paths.SetStyledContent(ui.JoinStyledLines(DiffNotice(files)[1:]))
+	b.Paths.SetStyledContent(ui.JoinStyledLines(FileLines(files)))
 	b.ShowHeader()
 	for _, child := range b.Files.Children() {
 		b.Files.Remove(child.ID())
@@ -334,4 +334,15 @@ const PatchTitle = "Changed"
 func PatchHeader(st DiffStat) style.StyledText {
 	chunks := append([]style.TextChunk{ui.TitleChunk(PatchTitle), style.Plain(" ")}, ui.DiffSummary(st.Files, st.Additions, st.Deletions)...)
 	return style.NewStyledText(chunks...)
+}
+
+// FileLines returns a line for each of files, its path and its counts as
+// ui.DiffCounts colors them, such as "calc.go  +2 -1".
+func FileLines(files []FilePatch) []style.StyledText {
+	lines := make([]style.StyledText, len(files))
+	for i, f := range files {
+		lines[i] = style.NewStyledText(append([]style.TextChunk{style.Plain(f.Path + "  ")},
+			ui.DiffCounts(f.Additions, f.Deletions)...)...)
+	}
+	return lines
 }

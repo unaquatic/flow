@@ -121,3 +121,15 @@ func TestRowByRow(t *testing.T) {
 		t.Errorf("RowByRow = %q, want %q", got, want)
 	}
 }
+
+// TestFileLines checks that each file of a patch lists by its path and its
+// counts, in the patch's order.
+func TestFileLines(t *testing.T) {
+	var got []string
+	for _, l := range FileLines([]FilePatch{{Path: "calc.go", Additions: 2, Deletions: 1}, {Path: "a.go", Additions: 4}}) {
+		got = append(got, l.PlainText())
+	}
+	if want := []string{"calc.go  +2 -1", "a.go  +4 -0"}; !slices.Equal(got, want) {
+		t.Errorf("lines = %q, want %q", got, want)
+	}
+}
