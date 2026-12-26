@@ -21,8 +21,11 @@
 // A request whose history does not go on from what a process of its
 // conversation holds, as after an undo, a branch, a change of the system
 // prompt or the tools, or a restart of flow, starts a new process, which
-// resumes the history from a transcript that claude wrote, as Sessions
-// describes.
+// resumes the history from a transcript. After an undo or a branch the
+// transcript is claude's own of the history kept, so that the API reads it
+// from its prompt cache, as Sessions describes. The transcripts are in
+// claude's configuration directory while the app runs, and removed as it
+// closes, through extension.CloseHook.
 package agentsdk
 
 import (
@@ -70,7 +73,7 @@ func ToolName(name string) string { return strings.TrimPrefix(name, ToolPrefix) 
 func ModelToolName(name string) string { return ToolPrefix + name }
 
 // Extension adds the provider to the catalog and makes it. It implements
-// extension.CatalogHook and extension.DialHook.
+// extension.CatalogHook, extension.DialHook and extension.CloseHook.
 type Extension struct {
 	// Sessions runs the conversations of the provider's requests.
 	Sessions *Sessions
@@ -84,6 +87,7 @@ type Extension struct {
 var (
 	_ extension.CatalogHook = (*Extension)(nil)
 	_ extension.DialHook    = (*Extension)(nil)
+	_ extension.CloseHook   = (*Extension)(nil)
 )
 
 // New returns the extension, running the processes of its conversations as
@@ -122,6 +126,10 @@ func (e *Extension) Dial(t agent.ProviderID, ep gateway.Endpoint, _ agent.Author
 	}
 	return &Provider{ID: t, Sessions: e.Sessions}, true
 }
+
+// Close stops the processes of the conversations and removes their
+// transcripts.
+func (e *Extension) Close() { e.Sessions.Close() }
 
 // Provider is the provider whose models run through the CLI. It
 // implements agent.AmbientProvider: the CLI's own login authorizes it, and

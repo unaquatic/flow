@@ -281,7 +281,8 @@ func (a *App) SubscribeDroppable(ctx context.Context) (events <-chan Event, ende
 }
 
 // Close stops the operations in progress, waits for them and the app's other
-// goroutines to return, and closes the database. No operation starts once
+// goroutines to return, closes the extensions that implement
+// extension.CloseHook, and closes the database. No operation starts once
 // Close has been called.
 func (a *App) Close() {
 	// Cancel under a.mu, so that no operation starts after Claim's check.
@@ -289,6 +290,9 @@ func (a *App) Close() {
 	a.cancel()
 	a.mu.Unlock()
 	a.wg.Wait()
+	for hook := range extension.Hooks[extension.CloseHook](a.extensions) {
+		hook.Close()
+	}
 	if a.db == nil {
 		return
 	}

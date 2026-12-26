@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"uuid"
 )
 
 // The variables that make the test binary act as the claude command, and
@@ -28,7 +30,7 @@ func TestMain(m *testing.M) {
 
 // fakeLine is one line of the fake's log.
 type fakeLine struct {
-	// Kind is start, user, or tool_result.
+	// Kind is start, user, tool_result, or request.
 	Kind string `json:"kind"`
 	// PID is the fake's process ID.
 	PID int `json:"pid"`
@@ -44,6 +46,92 @@ type fakeLine struct {
 	Env map[string]string `json:"env,omitempty"`
 	// Content is the content of a user turn, or the result of a tool call.
 	Content json.RawMessage `json:"content,omitempty"`
+	// Request is what a request sends the model: the messages of the
+	// conversation, and the reminders the CLI adds to them.
+	Request []string `json:"request,omitempty"`
+}
+
+// fakeConversation is the conversation of a fakeClaude, as its transcript
+// holds it.
+type fakeConversation struct {
+	// ID identifies it.
+	ID string
+	// Path is that of its transcript, or empty to keep none.
+	Path string
+	// Sent is what its next request sends the model, by entry.
+	Sent []string
+	// Reminded reports that Sent holds the CLI's reminder.
+	Reminded bool
+
+	parent *string
+}
+
+// Read reads the transcript the conversation resumes and returns its
+// messages.
+func (c *fakeConversation) Read(path string) ([]json.RawMessage, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var msgs []json.RawMessage
+	for line := range strings.Lines(string(data)) {
+		var e struct {
+			UUID       string          `json:"uuid"`
+			SessionID  string          `json:"sessionId"`
+			Message    json.RawMessage `json:"message"`
+			Attachment json.RawMessage `json:"attachment"`
+		}
+		if err := json.Unmarshal([]byte(line), &e); err != nil {
+			return nil, err
+		}
+		if e.SessionID != c.ID {
+			return nil, fmt.Errorf("entry of conversation %q in that of %q", e.SessionID, c.ID)
+		}
+		c.parent = &e.UUID
+		if e.Message != nil {
+			msgs = append(msgs, e.Message)
+			c.Sent = append(c.Sent, fakeSent(e.Message))
+		} else {
+			c.Sent = append(c.Sent, string(e.Attachment))
+			c.Reminded = true
+		}
+	}
+	return msgs, nil
+}
+
+// Add adds an entry of type typ to the conversation, whose field holds v,
+// and returns its UUID.
+func (c *fakeConversation) Add(typ, field string, v any) string {
+	id := uuid.New().String()
+	data, _ := json.Marshal(v)
+	if field == "message" {
+		c.Sent = append(c.Sent, fakeSent(data))
+	} else {
+		c.Sent = append(c.Sent, string(data))
+	}
+	if c.Path != "" {
+		line, _ := json.Marshal(map[string]any{"type": typ, "uuid": id, "parentUuid": c.parent, "sessionId": c.ID, field: json.RawMessage(data)})
+		os.MkdirAll(filepath.Dir(c.Path), 0o700)
+		if f, err := os.OpenFile(c.Path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+			// A record of the CLI's own, which is no entry, comes first.
+			fmt.Fprintf(f, "{\"type\":\"queue-operation\",\"sessionId\":%q}\n%s\n", c.ID, line)
+			f.Close()
+		}
+	}
+	c.parent = &id
+	return id
+}
+
+// fakeSent returns message, of a transcript, as a request sends it: its role
+// and content alone.
+func fakeSent(message json.RawMessage) string {
+	var m struct {
+		Role    string `json:"role"`
+		Content any    `json:"content"`
+	}
+	json.Unmarshal(message, &m)
+	data, _ := json.Marshal(m)
+	return string(data)
 }
 
 // fakeClaude acts as the claude command run with args, in the stream-json
@@ -54,8 +142,13 @@ type fakeLine struct {
 //     before the response's message_stop, as the CLI does, and once it has
 //     the result, answers "echo said: RESULT";
 //   - "fail" ends the turn with an error result;
+//   - "cut" ends the output in the middle of the response;
 //   - any other text is answered "reply N to TEXT (history M)", where N
 //     counts the process's turns and M the messages it resumed.
+//
+// It keeps a transcript of the conversation, unless told not to, and adds a
+// reminder, which only the transcript tells, to the first message it is sent
+// in a conversation that holds none.
 func fakeClaude(args []string) int {
 	logf, err := os.OpenFile(os.Getenv(fakeLogEnv), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
@@ -143,22 +236,26 @@ func fakeClaude(args []string) int {
 	if data, err := os.ReadFile(flag("--system-prompt-file")); err == nil {
 		start.System = string(data)
 	}
+	cwd, _ := os.Getwd()
+	conv := &fakeConversation{ID: flag("--session-id")}
 	if id := flag("--resume"); id != "" {
-		cwd, _ := os.Getwd()
-		data, err := os.ReadFile(filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", ProjectKey(cwd), id+".jsonl"))
-		if err != nil {
+		conv.ID = id
+		if start.Transcript, err = conv.Read(TranscriptPath(os.Getenv("CLAUDE_CONFIG_DIR"), cwd, id)); err != nil {
 			fmt.Fprintln(os.Stderr, "no transcript:", err)
 			return 5
 		}
-		for line := range strings.Lines(string(data)) {
-			var e struct {
-				Message json.RawMessage `json:"message"`
-			}
-			json.Unmarshal([]byte(line), &e)
-			start.Transcript = append(start.Transcript, e.Message)
-		}
+	}
+	if !slices.Contains(args, "--no-session-persistence") {
+		conv.Path = TranscriptPath(os.Getenv("CLAUDE_CONFIG_DIR"), cwd, conv.ID)
 	}
 	logLine(start)
+	// say adds a message of the assistant's to the conversation, as the
+	// block it is, and tells of it.
+	say := func(block map[string]any) {
+		msg := map[string]any{"role": "assistant", "content": []any{block}}
+		id := conv.Add("assistant", "message", msg)
+		emit(map[string]any{"type": "assistant", "message": msg, "parent_tool_use_id": nil, "uuid": id})
+	}
 	emit(map[string]any{"type": "system", "subtype": "init", "session_id": "fake", "tools": tools})
 
 	stream := func(event map[string]any) {
@@ -168,6 +265,7 @@ func fakeClaude(args []string) int {
 		stream(map[string]any{"type": "message_start", "message": map[string]any{"id": id, "usage": map[string]any{"input_tokens": 10}}})
 		stream(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "text", "text": ""}})
 		stream(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "text_delta", "text": s}})
+		say(map[string]any{"type": "text", "text": s})
 		stream(map[string]any{"type": "content_block_stop", "index": 0})
 		stream(map[string]any{"type": "message_delta", "delta": map[string]any{"stop_reason": "end_turn"}, "usage": map[string]any{"output_tokens": 5}})
 		stream(map[string]any{"type": "message_stop"})
@@ -192,6 +290,12 @@ func fakeClaude(args []string) int {
 		content := m["message"].(map[string]any)["content"]
 		raw, _ := json.Marshal(content)
 		logLine(fakeLine{Kind: "user", Content: raw})
+		conv.Add("user", "message", map[string]any{"role": "user", "content": content})
+		if !conv.Reminded {
+			conv.Add("attachment", "attachment", map[string]any{"type": "environment", "cwd": cwd})
+			conv.Reminded = true
+		}
+		logLine(fakeLine{Kind: "request", Request: conv.Sent})
 		said := userText(content)
 		switch {
 		case strings.HasPrefix(said, "call echo "):
@@ -200,6 +304,7 @@ func fakeClaude(args []string) int {
 			stream(map[string]any{"type": "content_block_start", "index": 0, "content_block": map[string]any{"type": "tool_use", "id": useID, "name": ModelToolName("echo"), "input": map[string]any{}}})
 			arg, _ := json.Marshal(map[string]string{"text": strings.TrimPrefix(said, "call echo ")})
 			stream(map[string]any{"type": "content_block_delta", "index": 0, "delta": map[string]any{"type": "input_json_delta", "partial_json": string(arg)}})
+			say(map[string]any{"type": "tool_use", "id": useID, "name": ModelToolName("echo"), "input": json.RawMessage(arg)})
 			callID := fmt.Sprintf("call_%d", turn)
 			emit(map[string]any{"type": "control_request", "request_id": callID, "request": map[string]any{"subtype": "mcp_message", "server_name": ServerName, "message": map[string]any{
 				"jsonrpc": "2.0", "id": 10 + turn, "method": "tools/call",
@@ -223,7 +328,12 @@ func fakeClaude(args []string) int {
 				b.WriteString(c.Text)
 			}
 			emit(map[string]any{"type": "user", "message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": useID}}}, "parent_tool_use_id": nil})
+			conv.Add("user", "message", map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "tool_use_id": useID, "content": got.Content}}})
+			logLine(fakeLine{Kind: "request", Request: conv.Sent})
 			text(fmt.Sprintf("msg_%d_b", turn), "echo said: "+b.String())
+		case said == "cut":
+			stream(map[string]any{"type": "message_start", "message": map[string]any{"id": "msg_cut", "usage": map[string]any{"input_tokens": 10}}})
+			return 6
 		case said == "fail":
 			emit(map[string]any{"type": "result", "subtype": "error_during_execution", "is_error": true, "errors": []string{"boom"}})
 		default:
