@@ -8,9 +8,9 @@
 |  Add Divide  /work/project  2026-09-28 09:14:02  01a0e1b4-77a3-7028-9  |
 |  Untitled    /work/project  2026-09-27 21:40:55  01a0e33d-4571-7ed4-b  |
 |                                                                        |
-|  User add a Divide method to the calculator                            |
-|  User also add tests                                                   |
-|  User use table-driven tests instead                                   |
+|  [user] add a Divide method to the calculator                          |
+|  [user] also add tests                                                 |
+|  [user] use table-driven tests instead                                 |
 |                                                                        |
 |■                                                                       |
 |                                                                        |
@@ -29,9 +29,9 @@
 |  DDD DDDDDD  DDDDDDDDDDDDD  DDDDDDDDDD DDDDDDDD  DDDDDDDDDDDDDDDDDDDD  |
 |  AAAAAAAA    AAAAAAAAAAAAA  AAAAAAAAAA AAAAAAAA  AAAAAAAAAAAAAAAAAAAA  |
 |                                                                        |
-|  AAAA CCC C CCCCCC CCCCCC CC CCC CCCCCCCCCC                            |
-|  AAAA CCCC CCC CCCCC                                                   |
-|  AAAA CCC CCCCCCCCCCCC CCCCC CCCCCCC                                   |
+|  AAAAAA CCC C CCCCCC CCCCCC CC CCC CCCCCCCCCC                          |
+|  AAAAAA CCCC CCC CCCCC                                                 |
+|  AAAAAA CCC CCCCCCCCCCCC CCCCC CCCCCCC                                 |
 |                                                                        |
 |A                                                                       |
 |                                                                        |

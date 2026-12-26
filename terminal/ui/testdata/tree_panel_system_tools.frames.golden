@@ -2,24 +2,24 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  Context Calc Use tabs.                                                |
-|  User Run the tests                                                    |
-|  Agent All tests pass.                                                 |
-|  Context [2 tools]                                                     |
-|  User Search for Divide                                                |
-|  Agent Found it in calc.go.                                            |
+|  [context] Calc Use tabs.                                              |
+|  [user] Run the tests                                                  |
+|  [agent] All tests pass.                                               |
+|  [context] [2 tools]                                                   |
+|  [user] Search for Divide                                              |
+|  [agent] Found it in calc.go.                                          |
 |                                                                        |
 |                                                                        |
 === fg ===
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  BBBBBBB BBBB BBB BBBBB                                                |
-|  AAAA BBB BBB BBBBB                                                    |
-|  CCCCC BBB BBBBB BBBBB                                                 |
-|  BBBBBBB BB BBBBBB                                                     |
-|  AAAA BBBBBB BBB BBBBBB                                                |
-|  CCCCC BBBBB BB BB BBBBBBBB                                            |
+|  BBBBBBBBB BBBB BBB BBBBB                                              |
+|  AAAAAA BBB BBB BBBBB                                                  |
+|  CCCCCCC BBB BBBBB BBBBB                                               |
+|  BBBBBBBBB BB BBBBBB                                                   |
+|  AAAAAA BBBBBB BBB BBBBBB                                              |
+|  CCCCCCC BBBBB BB BB BBBBBBBB                                          |
 |                                                                        |
 |                                                                        |
 === bg ===

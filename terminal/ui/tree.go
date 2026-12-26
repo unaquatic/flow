@@ -168,11 +168,12 @@ func (e TreeEntry) Split() []TreeEntry {
 func (e TreeEntry) Hidden() bool { return e.Type != "" }
 
 // Matches reports whether e's type, role, text, or tool calls contain every
-// one of tokens, which are lower case.
+// one of tokens, which are lower case. A tool call matches by its name both
+// as the model calls it and as its row's tag shows it, in snake case.
 func (e TreeEntry) Matches(tokens []string) bool {
 	words := []string{string(e.Type), e.Role.String(), e.Text}
 	for _, call := range e.Tools {
-		words = append(words, call.Name, call.Input)
+		words = append(words, call.Name, SnakeName(call.Name), call.Input)
 	}
 	text := strings.ToLower(strings.Join(words, " "))
 	return !slices.ContainsFunc(tokens, func(tok string) bool { return !strings.Contains(text, tok) })

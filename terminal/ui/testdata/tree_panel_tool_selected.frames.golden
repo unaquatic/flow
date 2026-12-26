@@ -2,14 +2,14 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  Agent I'll add Divide with a zero check.                              |
-|  ├─ User also add tests                                                |
-|  │  Agent Added TestDivide.                                            |
-|  └─ User use table-driven tests instead                                |
-|     Read calc_test.go                                                  |
+|  [agent] I'll add Divide with a zero check.                            |
+|  ├─ [user] also add tests                                              |
+|  │  [agent] Added TestDivide.                                          |
+|  └─ [user] use table-driven tests instead                              |
+|     [read] calc_test.go                                                |
 |                                                                        |
-|     Edit calc_test.go                                                  |
-|     Agent Rewrote the tests as a table.                                |
+|     [edit] calc_test.go                                                |
+|     [agent] Rewrote the tests as a table.                              |
 |  [6/8]                                                                 |
 |                                                                        |
 |■                                                                       |
@@ -18,14 +18,14 @@
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  CCCCC BBBB BBB BBBBBB BBBB B BBBB BBBBBB                              |
-|  BB AAAA BBBB BBB BBBBB                                                |
-|  B  CCCCC BBBBB BBBBBBBBBBB                                            |
-|  DD DDDD DDD DDDDDDDDDDDD DDDDD DDDDDDD                                |
-|     DDDD DDDDDDDDDDDD                                                  |
+|  CCCCCCC BBBB BBB BBBBBB BBBB B BBBB BBBBBB                            |
+|  BB AAAAAA BBBB BBB BBBBB                                              |
+|  B  CCCCCCC BBBBB BBBBBBBBBBB                                          |
+|  DD DDDDDD DDD DDDDDDDDDDDD DDDDD DDDDDDD                              |
+|     DDDDDD DDDDDDDDDDDD                                                |
 |                                                                        |
-|     DDDD DDDDDDDDDDDD                                                  |
-|     DDDDD DDDDDDD DDD DDDDD DD D DDDDDD                                |
+|     DDDDDD DDDDDDDDDDDD                                                |
+|     DDDDDDD DDDDDDD DDD DDDDD DD D DDDDDD                              |
 |  BBBBB                                                                 |
 |                                                                        |
 |A                                                                       |

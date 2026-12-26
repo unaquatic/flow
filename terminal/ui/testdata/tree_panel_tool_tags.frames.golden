@@ -1,0 +1,41 @@
+=== text ===
+|■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
+|               [ctrl+t hidden] [esc cancel]                             |
+|                                                                        |
+|  [user] look up Go iterators and note it                               |
+|  [bash] go version                                                     |
+|  [web_search] go iterators                                             |
+|  [todo]                                                                |
+|  [agent] Noted.                                                        |
+|                                                                        |
+|                                                                        |
+|■                                                                       |
+=== fg ===
+|A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
+|               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
+|                                                                        |
+|  AAAAAA BBBB BB BB BBBBBBBBB BBB BBBB BB                               |
+|  BBBBBB BB BBBBBBB                                                     |
+|  BBBBBBBBBBBB BB BBBBBBBBB                                             |
+|  BBBBBB                                                                |
+|  CCCCCCC BBBBBB                                                        |
+|                                                                        |
+|                                                                        |
+|A                                                                       |
+=== bg ===
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
+|                                                                        |
+=== legend ===
+A #e6e6e6
+B #8a8a8a
+C #eb7513
+░ #ff5f00

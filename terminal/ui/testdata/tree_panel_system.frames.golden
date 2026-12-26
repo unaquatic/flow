@@ -2,9 +2,9 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  Context Calc Use tabs.                                                |
-|  User Run the tests                                                    |
-|  Agent All tests pass.                                                 |
+|  [context] Calc Use tabs.                                              |
+|  [user] Run the tests                                                  |
+|  [agent] All tests pass.                                               |
 |                                                                        |
 |                                                                        |
 |■                                                                       |
@@ -12,9 +12,9 @@
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  BBBBBBB BBBB BBB BBBBB                                                |
-|  AAAA BBB BBB BBBBB                                                    |
-|  CCCCC BBB BBBBB BBBBB                                                 |
+|  BBBBBBBBB BBBB BBB BBBBB                                              |
+|  AAAAAA BBB BBB BBBBB                                                  |
+|  CCCCCCC BBB BBBBB BBBBB                                               |
 |                                                                        |
 |                                                                        |
 |A                                                                       |

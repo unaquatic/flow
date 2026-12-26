@@ -65,18 +65,18 @@ func TestPromptLines(t *testing.T) {
 		n       int
 		want    []string
 	}{
-		{name: "all fit", n: 4, want: []string{"  User one", "  User two", "  User three", "  User four"}},
-		{name: "roomy", n: 5, want: []string{"  User one", "  User two", "  User three", "  User four"}},
+		{name: "all fit", n: 4, want: []string{"  [user] one", "  [user] two", "  [user] three", "  [user] four"}},
+		{name: "roomy", n: 5, want: []string{"  [user] one", "  [user] two", "  [user] three", "  [user] four"}},
 		// The count of the earlier prompts takes a row.
-		{name: "earlier counted", n: 3, want: []string{"  [2 earlier]", "  User three", "  User four"}},
-		{name: "count and latest", n: 2, want: []string{"  [3 earlier]", "  User four"}},
+		{name: "earlier counted", n: 3, want: []string{"  [2 earlier]", "  [user] three", "  [user] four"}},
+		{name: "count and latest", n: 2, want: []string{"  [3 earlier]", "  [user] four"}},
 		// A single row shows the latest prompt rather than a count alone.
-		{name: "latest alone", n: 1, want: []string{"  User four"}},
+		{name: "latest alone", n: 1, want: []string{"  [user] four"}},
 		{name: "no rows", n: 0},
 		// Prompts not loaded are counted with those that do not fit.
-		{name: "unloaded counted", earlier: 5, n: 6, want: []string{"  [5 earlier]", "  User one", "  User two", "  User three", "  User four"}},
-		{name: "unloaded and cut", earlier: 5, n: 3, want: []string{"  [7 earlier]", "  User three", "  User four"}},
-		{name: "unloaded latest alone", earlier: 5, n: 1, want: []string{"  User four"}},
+		{name: "unloaded counted", earlier: 5, n: 6, want: []string{"  [5 earlier]", "  [user] one", "  [user] two", "  [user] three", "  [user] four"}},
+		{name: "unloaded and cut", earlier: 5, n: 3, want: []string{"  [7 earlier]", "  [user] three", "  [user] four"}},
+		{name: "unloaded latest alone", earlier: 5, n: 1, want: []string{"  [user] four"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

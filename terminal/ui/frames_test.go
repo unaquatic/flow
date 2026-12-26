@@ -2256,6 +2256,24 @@ func TestMenuFrames(t *testing.T) {
 			ui.Apply(ui.service.OpenTree(forkedTree("a2")))
 			ui.Apply(ui.service.MoveTree(2))
 		}},
+		// A tool's tag is its name in snake case, whatever case the name
+		// uses, then the param that sums up its input, or the tag alone
+		// when none does.
+		{name: "tree_panel_tool_tags", h: 11, open: func(ui *UI) {
+			call := func(id, name, input string) message.ToolPart {
+				return message.ToolPart{CallID: id, Name: name, State: message.ToolStateCompleted{
+					Input: json.RawMessage(input),
+				}}
+			}
+			ui.Apply(ui.service.OpenTree(app.Tree{Head: "a2", Messages: []message.Content{
+				treeMsg("u1", "", message.RoleUser, "look up Go iterators and note it"),
+				treeMsg("a1", "u1", message.RoleAgent, "",
+					call("c1", "bash", `{"command":"go version","description":"Show Go version"}`),
+					call("c2", "webSearch", `{"query":"go iterators"}`),
+					call("c3", "todo", `{"todos":[{"content":"read up","status":"pending"}]}`)),
+				treeMsg("a2", "a1", message.RoleAgent, "Noted."),
+			}}))
+		}},
 		// The input searches the tree, and a match hangs under its nearest
 		// listed ancestor.
 		{name: "tree_panel_search", h: 10, open: func(ui *UI) {

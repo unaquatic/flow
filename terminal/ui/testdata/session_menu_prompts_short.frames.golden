@@ -5,12 +5,12 @@
 |  Untitled    /work/project  2026-09-27 21:40:55  01a0e33d-4571-7ed4-b  |
 |                                                                        |
 |  [2 earlier]                                                           |
-|  User use table-driven tests instead                                   |
-|  User run them                                                         |
-|  User add a benchmark for Divide                                       |
-|  User document the zero check                                          |
-|  User now run go vet                                                   |
-|  User commit it                                                        |
+|  [user] use table-driven tests instead                                 |
+|  [user] run them                                                       |
+|  [user] add a benchmark for Divide                                     |
+|  [user] document the zero check                                        |
+|  [user] now run go vet                                                 |
+|  [user] commit it                                                      |
 |                                                                        |
 |■                                                                       |
 |                                                                        |
@@ -22,12 +22,12 @@
 |  AAAAAAAA    AAAAAAAAAAAAA  AAAAAAAAAA AAAAAAAA  AAAAAAAAAAAAAAAAAAAA  |
 |                                                                        |
 |  BB BBBBBBBB                                                           |
-|  AAAA BBB BBBBBBBBBBBB BBBBB BBBBBBB                                   |
-|  AAAA BBB BBBB                                                         |
-|  AAAA BBB B BBBBBBBBB BBB BBBBBB                                       |
-|  AAAA BBBBBBBB BBB BBBB BBBBB                                          |
-|  AAAA BBB BBB BB BBB                                                   |
-|  AAAA BBBBBB BB                                                        |
+|  AAAAAA BBB BBBBBBBBBBBB BBBBB BBBBBBB                                 |
+|  AAAAAA BBB BBBB                                                       |
+|  AAAAAA BBB B BBBBBBBBB BBB BBBBBB                                     |
+|  AAAAAA BBBBBBBB BBB BBBB BBBBB                                        |
+|  AAAAAA BBB BBB BB BBB                                                 |
+|  AAAAAA BBBBBB BB                                                      |
 |                                                                        |
 |A                                                                       |
 |                                                                        |
