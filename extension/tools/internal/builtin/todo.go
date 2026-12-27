@@ -57,14 +57,15 @@ const NoTodos = "[no todos]"
 // Todo returns a tool that writes the model's todo list, replacing it whole
 // on each call, and returns the list as TodoList.String lists it. The list
 // lives in the calls themselves, in the session's history, so the tool keeps
-// no state.
+// no state, and a compaction keeps them.
 func Todo() agent.Tool {
 	statuses := make([]string, len(TodoStatuses))
 	for i, s := range TodoStatuses {
 		statuses[i] = string(s)
 	}
 	return agent.Tool{
-		Name: "todo",
+		Name:          "todo",
+		KeepOnCompact: true,
 		Description: "Write your todo list for the current task, replacing the whole list. Use it to plan and track work of three or more distinct steps, or when the user gives several tasks: " +
 			"add the steps as pending, mark one in_progress before you start it, and mark it completed as soon as it is done, before you start the next. " +
 			"Keep exactly one step in_progress while work remains. Remove steps that are no longer needed, and add steps you discover as you go. " +

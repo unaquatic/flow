@@ -82,7 +82,8 @@ type ChatMessage struct {
 	// Notice, when set, makes the entry a notice of the transcript, as
 	// UI.NewNoticeRow shows it, rather than a message: it has no role, parts,
 	// or usage, and takes no part in the conversation, as LastMessage skips
-	// it.
+	// it. A compaction, which ChatMessageOf shows as a notice, keeps the ID,
+	// role and parts of its stored message.
 	Notice *Notice
 }
 
@@ -123,6 +124,15 @@ const (
 // HasParent reports whether the message belongs to another message's bubble.
 func (m ChatMessage) HasParent() bool {
 	return m.ParentID != "" && m.ParentID != m.ID
+}
+
+// Compaction returns the app.CompactionPart of the message, and reports
+// whether the message is a compaction: a user message that holds one.
+func (m ChatMessage) Compaction() (app.CompactionPart, bool) {
+	if m.Role != message.RoleUser {
+		return app.CompactionPart{}, false
+	}
+	return app.CompactionIn(m.Parts)
 }
 
 // ShownParts returns the parts the message shows: its Parts, then, when it

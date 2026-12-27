@@ -88,6 +88,7 @@ func TestWireBodies(t *testing.T) {
 			{File: "old.go", Deletions: 12, Status: "deleted"},
 		}, Checkout: "c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0"}},
 		{"POST /session/{id}/undo nothing checked out", CheckoutResponse{Files: []app.FileDiff{}}},
+		{"POST /session/{id}/compact", CompactResponse{Removed: 214}},
 		{"GET /session/{id}/question", []app.QuestionRequest{{
 			ID: "que_1", MessageID: "msg_1", CallID: "call_1", AskedAt: created,
 			Questions: []agent.Question{

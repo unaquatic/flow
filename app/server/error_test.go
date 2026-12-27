@@ -33,6 +33,7 @@ func TestErrorResponses(t *testing.T) {
 		{"POST", "/session/bad.id/message", SendRequest{Text: "hi"}, http.StatusBadRequest, app.CodeInvalidSessionID},
 		{"POST", "/session/ses_missing/undo", nil, http.StatusConflict, app.CodeNothingToUndo},
 		{"POST", "/session/ses_missing/continue", nil, http.StatusConflict, app.CodeNothingToContinue},
+		{"POST", "/session/ses_missing/compact", nil, http.StatusConflict, app.CodeNothingToCompact},
 		{"POST", "/session/ses_missing/navigate", NavigateRequest{}, http.StatusBadRequest, app.CodeInvalidRequest},
 		{"PATCH", "/config", map[string]string{"theme": "dark"}, http.StatusBadRequest, app.CodeInvalidRequest},
 		{"PATCH", "/config", ConfigUpdate{DefaultModel: new("")}, http.StatusBadRequest, app.CodeInvalidModel},

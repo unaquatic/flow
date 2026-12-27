@@ -182,6 +182,17 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// handleCompact compacts the session where its head rests, as
+// app.Session.Compact does, and reports how many tool calls it removed.
+func (s *Server) handleCompact(w http.ResponseWriter, r *http.Request) {
+	removed, err := s.session(r).Compact()
+	if err != nil {
+		respondSessionErr(w, err)
+		return
+	}
+	respondJSON(w, http.StatusOK, CompactResponse{Removed: removed})
+}
+
 func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
 	moved, err := s.session(r).Undo()
 	respondCheckout(w, moved, err)
@@ -274,6 +285,13 @@ type SendResponse struct {
 type CheckoutRequest struct {
 	// MessageID is the first message to hide. Empty selects the latest state.
 	MessageID message.ID `json:"message_id,omitempty"`
+}
+
+// CompactResponse reports the outcome of POST /session/{id}/compact.
+type CompactResponse struct {
+	// Removed counts the tool calls the compaction removed from what the
+	// session's runs send.
+	Removed int `json:"removed"`
 }
 
 // CheckoutResponse reports the outcome of a checkout.

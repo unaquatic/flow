@@ -61,6 +61,7 @@ func TestErrorOfCode(t *testing.T) {
 		{ErrNothingToUndo, CodeNothingToUndo},
 		{ErrNothingToRedo, CodeNothingToRedo},
 		{ErrNothingToContinue, CodeNothingToContinue},
+		{ErrNothingToCompact, CodeNothingToCompact},
 		{ErrAlreadyThere, CodeAlreadyThere},
 		{ErrNoBranches, CodeNoBranches},
 		{extension.ErrRefused, CodeRefused},

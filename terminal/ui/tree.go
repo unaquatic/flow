@@ -82,10 +82,15 @@ type TreeEntry struct {
 	// puts in the input to edit and send again. It is empty for other
 	// messages.
 	Prompt string
+	// Compaction reports whether the message is a compaction, whose Text
+	// counts the tool calls it removed, as ToolCalls counts them.
+	Compaction bool
 }
 
 // NewTreeEntry summarizes m for its row in the session tree. A part that
-// exts, the UI's extensions, show as text, as PartText gives it, is text.
+// exts, the UI's extensions, show as text, as PartText gives it, is text. A
+// compaction's text counts the tool calls it removed, as ToolCalls counts
+// them, and it has no prompt.
 func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 	e := TreeEntry{ID: m.ID, Role: m.Role, Type: m.Type}
 	if e.Type.IsChat() {
@@ -93,6 +98,10 @@ func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 	}
 	if m.ParentID != nil {
 		e.Parent = *m.ParentID
+	}
+	if p, ok := app.CompactionIn(m.Parts); ok && m.Role == message.RoleUser {
+		e.Compaction, e.Text = true, ToolCalls(p.Removed)
+		return e
 	}
 	var texts []string
 	for _, part := range m.Parts {

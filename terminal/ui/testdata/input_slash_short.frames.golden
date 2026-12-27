@@ -3,9 +3,9 @@
 |                                                            |
 |  /resume                   Resume a session from history   |
 |  /new                      Clear the chat and start over   |
+|  /compact                  Drop tool calls, keep the chat  |
 |  /model                    Switch the model and effort     |
 |  /status                   Show the version and session i  |
-|  /usage                    Show subscription limits        |
 |                                                            |
 |■ hello                                                     |
 |                                                            |
@@ -16,9 +16,9 @@
 |                                                            |
 |  CCCCCCC                   CCCCCC C CCCCCCC CCCC CCCCCCC   |
 |  AAAA                      BBBBB BBB BBBB BBB BBBBB BBBB   |
+|  AAAAAAAA                  BBBB BBBB BBBBBB BBBB BBB BBBB  |
 |  AAAAAA                    BBBBBB BBB BBBBB BBB BBBBBB     |
 |  AAAAAAA                   BBBB BBB BBBBBBB BBB BBBBBBB B  |
-|  AAAAAA                    BBBB BBBBBBBBBBBB BBBBBB        |
 |                                                            |
 |A AAAAA                                                     |
 |                                                            |

@@ -36,7 +36,8 @@ const AnswersKey = "answers"
 // answers, which it returns as AnswersText writes them, and as metadata
 // under AnswersKey. A call the user dismisses fails with DismissedNote, one
 // whose run stops first with CancelledNote, and one in a run where no one
-// can answer, as a printed one, fails at once.
+// can answer, as a printed one, fails at once. A compaction keeps its calls,
+// as they hold the user's answers.
 func Question() agent.Tool {
 	option := agent.PropertySchema{
 		Type: "object",
@@ -47,7 +48,8 @@ func Question() agent.Tool {
 		Required: []string{"label"},
 	}
 	return agent.Tool{
-		Name: "question",
+		Name:          "question",
+		KeepOnCompact: true,
 		Description: "Ask the user questions and wait for the answers. " +
 			"Use it for preferences, choices between approaches, or facts only the user knows.",
 		Schema: agent.InputSchema{

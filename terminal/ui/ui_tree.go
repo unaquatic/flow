@@ -139,6 +139,8 @@ func TreeLines(v TreeView, theme *style.Theme) []style.StyledText {
 			chunks = append(chunks, dim(Tag(string(e.Type))+" "))
 		}
 		switch {
+		case e.Compaction:
+			chunks = append(chunks, muted(CompactTag+" "), muted(e.Text))
 		case e.Role == message.RoleUser:
 			chunks = append(chunks, user(RoleTag(message.RoleUser)+" "), text(e.Text))
 		case e.Role == message.RoleSystem && e.Text == "" && e.SetsTools:

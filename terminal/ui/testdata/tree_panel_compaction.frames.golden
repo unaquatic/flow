@@ -1,0 +1,38 @@
+=== text ===
+|■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
+|               [ctrl+t hidden] [esc cancel]                             |
+|                                                                        |
+|  [user] fix the divide bug                                             |
+|  [agent] Fixed it.                                                     |
+|  [compact] 214 tool calls                                              |
+|  [user] now add the tests                                              |
+|  [agent] Added.                                                        |
+|                                                                        |
+|                                                                        |
+=== fg ===
+|A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
+|               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
+|                                                                        |
+|  AAAAAA BBB BBB BBBBBB BBB                                             |
+|  CCCCCCC BBBBB BBB                                                     |
+|  BBBBBBBBB BBB BBBB BBBBB                                              |
+|  AAAAAA BBB BBB BBB BBBBB                                              |
+|  CCCCCCC BBBBBB                                                        |
+|                                                                        |
+|                                                                        |
+=== bg ===
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|                                                                        |
+|░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░|
+|                                                                        |
+=== legend ===
+A #e6e6e6
+B #8a8a8a
+C #eb7513
+░ #ff5f00

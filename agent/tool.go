@@ -60,6 +60,10 @@ type Tool struct {
 	Description string
 	// Schema describes accepted arguments.
 	Schema InputSchema
+	// KeepOnCompact keeps the tool's calls, input and output, in what a
+	// session sends once it is compacted, as for a call that holds the plan
+	// or the user's answers. The calls of the other tools are left out.
+	KeepOnCompact bool
 	// Execute runs the local implementation. It returns an error only when
 	// the tool cannot do its work, such as for invalid arguments; a run that
 	// ends in failure, such as a command exiting nonzero, is a ToolOutput with

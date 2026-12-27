@@ -468,7 +468,7 @@ func (s *Service) SessionPrompts(ctx context.Context, sessionID message.SessionI
 func Prompts(msgs []message.Content) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		for _, m := range msgs {
-			if m.Role != message.RoleUser {
+			if _, ok := app.CompactionIn(m.Parts); ok || m.Role != message.RoleUser {
 				continue
 			}
 			if text := NewTreeEntry(m).Text; text != "" && !yield(text) {
@@ -579,9 +579,10 @@ func (s *Service) LoadMessages(loaded []app.Message) []UIEvent {
 	return []UIEvent{EventSessionLoad{Messages: s.state.Messages}}
 }
 
-// ChatMessageOf returns m as the transcript shows it.
+// ChatMessageOf returns m as the transcript shows it. A compaction shows as a
+// notice of how many tool calls it removed, as CompactedText says it.
 func ChatMessageOf(m message.Content) ChatMessage {
-	return ChatMessage{
+	cm := ChatMessage{
 		ID:        m.ID,
 		Role:      m.Role,
 		Parts:     m.Parts,
@@ -590,6 +591,10 @@ func ChatMessageOf(m message.Content) ChatMessage {
 		Usage:     m.Usage(),
 		CreatedAt: m.CreatedAt,
 	}
+	if p, ok := cm.Compaction(); ok {
+		cm.Notice = &Notice{Text: CompactedText(p.Removed)}
+	}
+	return cm
 }
 
 // InitSession opens the initial session, the stored session id or a new one

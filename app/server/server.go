@@ -71,6 +71,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /session/{id}/redo", s.handleRedo)
 	mux.HandleFunc("POST /session/{id}/checkout", s.handleCheckout)
 	mux.HandleFunc("POST /session/{id}/continue", s.handleContinue)
+	mux.HandleFunc("POST /session/{id}/compact", s.handleCompact)
 	mux.HandleFunc("GET /session/{id}/tree", s.handleTree)
 	mux.HandleFunc("POST /session/{id}/navigate", s.handleNavigate)
 	mux.HandleFunc("GET /session/{id}/branch", s.handleBranchList)
@@ -167,6 +168,7 @@ var codeStatus = map[app.ErrorCode]int{
 	app.CodeNothingToUndo:     http.StatusConflict,
 	app.CodeNothingToRedo:     http.StatusConflict,
 	app.CodeNothingToContinue: http.StatusConflict,
+	app.CodeNothingToCompact:  http.StatusConflict,
 	app.CodeAlreadyThere:      http.StatusConflict,
 	app.CodeNoBranches:        http.StatusNotFound,
 	app.CodeRefused:           http.StatusBadRequest,

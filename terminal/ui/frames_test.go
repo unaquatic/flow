@@ -313,6 +313,21 @@ func TestTranscriptFrames(t *testing.T) {
 		{name: "user_message", h: 4, add: func(ui *UI) {
 			ui.AddMessage(userText("u1", "Run the tests"))
 		}},
+		// A loaded compaction shows as a notice between the reply it follows
+		// and the prompt after it, counting the tool calls it removed.
+		{name: "compaction_notice", h: 16, add: func(ui *UI) {
+			ui.Apply(ui.service.LoadMessages([]app.Message{
+				{ID: "u1", Role: message.RoleUser, Parts: []message.ContentPart{message.TextPart{Text: "Run the tests"}}},
+				{ID: "a1", Role: message.RoleAgent, Parts: []message.ContentPart{
+					message.TextPart{Text: "They pass."},
+					message.ToolPart{CallID: "call_1", Name: "bash", State: message.ToolStateCompleted{
+						Input: json.RawMessage(`{"command":"go test ./..."}`), Output: "ok",
+					}},
+				}},
+				{ID: "c1", Role: message.RoleUser, Parts: []message.ContentPart{app.CompactionPart{Removed: 214}}},
+				{ID: "u2", Role: message.RoleUser, Parts: []message.ContentPart{message.TextPart{Text: "Now the benchmarks"}}},
+			}))
+		}},
 		{name: "user_then_notice", h: 7, add: func(ui *UI) {
 			ui.AddMessage(userText("u1", "Run the tests"))
 			ui.AddNotice(Notice{Text: "Chat cleared"})
@@ -2272,6 +2287,19 @@ func TestMenuFrames(t *testing.T) {
 					call("c2", "webSearch", `{"query":"go iterators"}`),
 					call("c3", "todo", `{"todos":[{"content":"read up","status":"pending"}]}`)),
 				treeMsg("a2", "a1", message.RoleAgent, "Noted."),
+			}}))
+		}},
+		// A compaction reads as one muted row, tagged and counting the
+		// tool calls it removed, between the reply it follows and the
+		// prompt after it.
+		{name: "tree_panel_compaction", h: 10, open: func(ui *UI) {
+			ui.Apply(ui.service.OpenTree(app.Tree{Head: "a2", Messages: []message.Content{
+				treeMsg("u1", "", message.RoleUser, "fix the divide bug"),
+				treeMsg("a1", "u1", message.RoleAgent, "Fixed it."),
+				{ID: "c1", ParentID: new(message.ID("a1")), Role: message.RoleUser,
+					Parts: []message.ContentPart{app.CompactionPart{Removed: 214, Kept: []string{"todo"}}}},
+				treeMsg("u2", "c1", message.RoleUser, "now add the tests"),
+				treeMsg("a2", "u2", message.RoleAgent, "Added."),
 			}}))
 		}},
 		// The input searches the tree, and a match hangs under its nearest

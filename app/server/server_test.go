@@ -308,6 +308,7 @@ func TestBusySessionConflicts(t *testing.T) {
 		{"send", "POST", base + "/message", SendRequest{Text: "hi"}},
 		{"streamed send", "POST", base + "/message", SendRequest{Text: "hi", Stream: true}},
 		{"undo", "POST", base + "/undo", nil},
+		{"compact", "POST", base + "/compact", nil},
 		{"redo", "POST", base + "/redo", nil},
 		{"checkout", "POST", base + "/checkout", nil},
 		{"branch switch", "POST", base + "/branch", BranchSwitchRequest{MessageID: "m1"}},
