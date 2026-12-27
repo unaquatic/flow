@@ -44,6 +44,7 @@ func Question() agent.Tool {
 		Properties: map[string]agent.PropertySchema{
 			"label":       {Type: "string", Description: "A few words."},
 			"description": {Type: "string", Description: "What picking it means."},
+			"recommended": {Type: "boolean", Description: "Mark the option you recommend; the label stays plain."},
 		},
 		Required: []string{"label"},
 	}
@@ -64,7 +65,7 @@ func Question() agent.Tool {
 							"question": {Type: "string", Description: "The full question."},
 							"header":   {Type: "string", Description: "A short label, such as \"Cache DB\"."},
 							"options": {Type: "array", Items: &option, Description: fmt.Sprintf("At most %d. ", MaxOptions) +
-								"Put the one you recommend first, ending its label with \"(Recommended)\"."},
+								"Put the one you recommend first, with recommended set."},
 							"multiple": {Type: "boolean", Description: "Let the user pick more than one option."},
 						},
 						Required: []string{"question", "header", "options"},

@@ -3,9 +3,9 @@
 |                                                                        |
 |  Which database should the cache use?                                  |
 |                                                                        |
-|  [1] SQLite (Recommended) [✓]  Reuse the app database                  |
-|  [2] In memory                 Fast, but lost on restart               |
-|  [3] Type your own answer [✓]  Redis, it is deployed already           |
+|  [✓] SQLite [recommended]  Reuse the app database                      |
+|  [2] In memory             Fast, but lost on restart                   |
+|  [✓] Type your own answer  Redis, it is deployed already               |
 |                                                                        |
 |                                                                        |
 === fg ===
@@ -13,9 +13,9 @@
 |                                                                        |
 |  AAAAA AAAAAAAA AAAAAA AAA AAAAA AAAA                                  |
 |                                                                        |
-|  CCC CCCCCC CCCCCCCCCCCCC CCC  CCCCC CCC CCC CCCCCCCC                  |
-|  AAA AA AAAAAA                 BBBBB BBB BBBB BB BBBBBBB               |
-|  AAA AAAA AAAA AAA AAAAAA BBB  BBBBBB BB BB BBBBBBBB BBBBBBB           |
+|  CCC CCCCCC CCCCCCCCCCCCC  CCCCC CCC CCC CCCCCCCC                      |
+|  AAA AA AAAAAA             BBBBB BBB BBBB BB BBBBBBB                   |
+|  AAA AAAA AAAA AAA AAAAAA  BBBBBB BB BB BBBBBBBB BBBBBBB               |
 |                                                                        |
 |                                                                        |
 === bg ===

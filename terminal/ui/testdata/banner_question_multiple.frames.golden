@@ -4,7 +4,7 @@
 |                                                                        |
 |  Which checks should run before commit?                                |
 |                                                                        |
-|  [✓] go vet                                                            |
+|  [✓] go vet [recommended]                                              |
 |  [ ] go test                                                           |
 |  [✓] staticcheck           Extra lints                                 |
 |  [ ] Type your own answer                                              |
@@ -15,7 +15,7 @@
 |                                                                        |
 |  AAAAA AAAAAA AAAAAA AAA AAAAAA AAAAAAA                                |
 |                                                                        |
-|  AAA AA AAA                                                            |
+|  AAA AA AAA BBBBBBBBBBBBB                                              |
 |  A A AA AAAA                                                           |
 |  CCC CCCCCCCCCCC           CCCCC CCCCC                                 |
 |  A A AAAA AAAA AAA AAAAAA                                              |

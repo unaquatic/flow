@@ -230,22 +230,23 @@ func (s *Service) QuestionShown() []UIEvent {
 	return []UIEvent{ev, EventInputHintChanged{}}
 }
 
-// PickedMark follows, as its hint, the name of a row picked on the page of a
-// question that takes one: the option picked, and CustomRow once a text is
-// typed, which the answer holds beside it.
-const PickedMark = "[✓]"
+// RecommendedMark follows, as its hint, the name of an option that is
+// agent.QuestionOption.Recommended.
+const RecommendedMark = "[recommended]"
 
 // QuestionPage returns the banner of the question that f shows: its header,
 // and which of how many questions it is, as "Cache DB [1/2]", the question
-// under it, and then its options, numbered as "[1]" for a question that
-// takes one, the one picked marked with PickedMark, and checked or not, as
-// CheckMark marks them, for one that takes several, each with what it means
-// at its right, then CustomRow, with the text typed so far at its right,
-// marked as an option is once a text is typed. The arrows, or tab, move
-// on to the next page, as picking an option of a question that takes one
-// does. The column of what each row means leaves room for PickedMark,
-// so that it holds still as rows are picked. While the input holds the
-// focus, it shows under the rows, holding that text.
+// under it, and then its options, each with what it means at its right, and
+// the one recommended marked with RecommendedMark, then CustomRow, with the
+// text typed so far at its right, picked once a text is typed. A row of a
+// question that takes one shows its number, as "[1]", until it is picked,
+// and then CheckMark's "[✓]" in its place; one of a question that takes
+// several shows its box, checked or not, as CheckMark marks it. The arrows,
+// or tab, move on to the next page, as picking an option of a question that
+// takes one does. The column of what each row means starts after the
+// longest name and its mark, and holds still as rows are picked, as a
+// number and a box are as wide. While the input holds the focus, it shows
+// under the rows, holding that text.
 func QuestionPage(f *QuestionForm) EventBannerShow {
 	q, n := f.Question(), len(f.Request.Questions)
 	title := cmp.Or(q.Header, "Question")
@@ -259,28 +260,28 @@ func QuestionPage(f *QuestionForm) EventBannerShow {
 		ev.Keys = []KeyHint{HintCancel, HintDone}
 	}
 	several := f.Several()
-	// row returns the row of index i, named name, picked or not, with desc
-	// at its right.
-	row := func(i int, name, desc string, picked bool, value QuestionRow) widget.SelectItem {
-		if several {
-			return widget.SelectItem{Name: CheckMark(picked) + " " + name, Description: desc, Value: value}
+	// row returns the row of index i, named name, picked or not, recommended
+	// or not, with desc at its right, and widens the name column to hold the
+	// name and its mark.
+	row := func(i int, name, desc string, picked, recommended bool, value QuestionRow) widget.SelectItem {
+		mark := CheckMark(picked)
+		if !several && !picked {
+			mark = fmt.Sprintf("[%d]", i+1)
 		}
-		item := widget.SelectItem{Name: fmt.Sprintf("[%d] %s", i+1, name), Description: desc, Value: value}
-		if picked {
-			item.Hint = PickedMark
+		item := widget.SelectItem{Name: mark + " " + name, Description: desc, Value: value}
+		width := textbuf.StringWidth(item.Name) + bannerNameGap
+		if recommended {
+			item.Hint = RecommendedMark
+			width += textbuf.StringWidth(" " + item.Hint)
 		}
+		ev.NameWidth = max(ev.NameWidth, width)
 		return item
 	}
 	text := f.Texts[f.Index]
 	for i, o := range q.Options {
-		ev.Items = append(ev.Items, row(i, o.Label, o.Description, f.Checked[f.Index][i], QuestionRow(i)))
+		ev.Items = append(ev.Items, row(i, o.Label, o.Description, f.Checked[f.Index][i], o.Recommended, QuestionRow(i)))
 	}
-	ev.Items = append(ev.Items, row(len(q.Options), CustomAnswerLabel, text, text != "", CustomRow))
-	if !several {
-		for _, item := range ev.Items {
-			ev.NameWidth = max(ev.NameWidth, textbuf.StringWidth(item.Name)+len(" ")+textbuf.StringWidth(PickedMark)+bannerNameGap)
-		}
-	}
+	ev.Items = append(ev.Items, row(len(q.Options), CustomAnswerLabel, text, text != "", false, CustomRow))
 	ev.SelectedIdx = slices.IndexFunc(ev.Items, func(item widget.SelectItem) bool { return item.Value == f.Row })
 	if ev.Keys != nil {
 		return ev
@@ -322,8 +323,9 @@ func ReviewPage(f *QuestionForm) EventBannerShow {
 	return ev
 }
 
-// CheckMark returns the box an option that a question taking several shows
-// in: "[✓]" checked, and "[ ]" not.
+// CheckMark returns the box a row of a question's page shows in: "[✓]"
+// picked, and "[ ]" not, which a question that takes one shows its number
+// in place of.
 func CheckMark(checked bool) string {
 	if checked {
 		return "[✓]"
@@ -427,9 +429,9 @@ func (s *Service) ToggleQuestionRow(value any) []UIEvent {
 
 // PickQuestionNumber chooses the row numbered n on the page shown, as the
 // digit n does: on the page of a question that takes one, its option n, or
-// CustomRow after the last, and on the review page the question n. It does
-// nothing on the page of a question that takes several, whose rows are not
-// numbered.
+// CustomRow after the last, whether its number shows or it is picked and
+// shows "[✓]", and on the review page the question n. It does nothing on the
+// page of a question that takes several, whose rows are not numbered.
 func (s *Service) PickQuestionNumber(n int) []UIEvent {
 	f := s.state.Question
 	if f == nil || n < 1 {

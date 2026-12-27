@@ -243,9 +243,9 @@ var Segments = []Segment{
 		Text: "The tests cover every statement. Before I wrap up, one choice is yours.",
 		Tool: &Tool{
 			Name:     "question",
-			Input:    json.RawMessage(`{"questions":[{"question":"Should I also add a Remainder method with the same zero check?","header":"Remainder","options":[{"label":"Not now (Recommended)","description":"Keep this change to Divide"},{"label":"Yes","description":"Add Remainder and its tests"}]}]}`),
-			Output:   "The user answered your question.\n\nShould I also add a Remainder method with the same zero check?\n- Not now (Recommended)",
-			Metadata: map[string]any{"answers": []agent.Answer{{Options: []string{"Not now (Recommended)"}}}},
+			Input:    json.RawMessage(`{"questions":[{"question":"Should I also add a Remainder method with the same zero check?","header":"Remainder","options":[{"label":"Not now","recommended":true,"description":"Keep this change to Divide"},{"label":"Yes","description":"Add Remainder and its tests"}]}]}`),
+			Output:   "The user answered your question.\n\nShould I also add a Remainder method with the same zero check?\n- Not now",
+			Metadata: map[string]any{"answers": []agent.Answer{{Options: []string{"Not now"}}}},
 		},
 	},
 	{Text: summary},
