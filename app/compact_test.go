@@ -27,7 +27,7 @@ func callOf(name, in, out string) message.ToolPart {
 // the tools kept names.
 func compaction(id message.ID, kept ...string) message.Content {
 	return message.Content{ID: id, Role: message.RoleUser, Parts: []message.ContentPart{
-		CompactionPart{ID: message.PartID("part_" + id), Removed: 1, Kept: kept},
+		CompactionPart{ID: message.PartID("part_" + id), DroppedCalls: 1, KeptTools: kept},
 	}}
 }
 
@@ -48,6 +48,17 @@ func partTypes(m message.Content) []string {
 		out = append(out, string(p.PartType()))
 	}
 	return out
+}
+
+// noticeText returns the text of m's first part, the notice of a compaction
+// in a message that leads with one, as it is sent, or "" when the part holds
+// no text.
+func noticeText(m message.Content) string {
+	if len(m.Parts) == 0 {
+		return ""
+	}
+	tp, _ := m.Parts[0].(message.TextPart)
+	return tp.Text
 }
 
 // TestCompactHistory_RemovesTheCallsBeforeACompaction checks that the tool
@@ -100,8 +111,8 @@ func TestCompactHistory_RemovesTheCallsBeforeACompaction(t *testing.T) {
 		t.Errorf("plan reply parts = %v, want the kept todo call and the reasoning that led to it", types)
 	}
 	next := got[5]
-	if len(next.Parts) != 2 || message.PartsText(next.Parts) != CompactionNotice+"\n\n"+"now the tests" {
-		t.Errorf("next prompt = %q, want the notice and then the prompt", message.PartsText(next.Parts))
+	if len(next.Parts) != 2 || noticeText(next) != CompactionNotice+"\n" || message.PartsText(next.Parts[1:]) != "now the tests" {
+		t.Errorf("next prompt = %+v, want the notice on a line of its own and then the prompt", next.Parts)
 	}
 	if types := partTypes(got[6]); !slices.Equal(types, []string{"tool:read"}) {
 		t.Errorf("reply after the compaction = %v, want its call", types)
@@ -139,8 +150,16 @@ func TestCompactHistory_NoticeStandsAlone(t *testing.T) {
 				t.Fatalf("messages = %v, want %v", ids, tc.want)
 			}
 			for _, m := range got {
-				if m.Role == message.RoleUser && message.PartsText(m.Parts)[:len(CompactionNotice)] != CompactionNotice {
-					t.Errorf("user message %s = %q, want it to lead with the notice", m.ID, message.PartsText(m.Parts))
+				if m.Role == message.RoleUser {
+					// The notice ends in a line break only when a prompt
+					// follows it in the message.
+					want := CompactionNotice
+					if len(m.Parts) > 1 {
+						want += "\n"
+					}
+					if text := noticeText(m); text != want {
+						t.Errorf("user message %s leads with %q, want %q", m.ID, text, want)
+					}
 				}
 				if slices.ContainsFunc(m.Parts, func(p message.ContentPart) bool { _, ok := p.(CompactionPart); return ok }) {
 					t.Errorf("message %s still holds the compaction part", m.ID)
@@ -178,8 +197,8 @@ func TestCompactHistory_KeepsWhatEveryLaterCompactionKept(t *testing.T) {
 		t.Errorf("middle reply = %v, want the todo call alone", types)
 	}
 	for _, i := range []int{2, 4} {
-		if text := message.PartsText(got[i].Parts); text[:len(CompactionNotice)] != CompactionNotice {
-			t.Errorf("prompt %s = %q, want it to lead with the notice", got[i].ID, text)
+		if text := noticeText(got[i]); text != CompactionNotice+"\n" {
+			t.Errorf("prompt %s leads with %q, want the notice", got[i].ID, text)
 		}
 	}
 	if text := message.PartsText(got[0].Parts); text != "one" {
@@ -260,7 +279,7 @@ func TestSessionCompact_StoresACompactionThatRunsSendWithoutTheCalls(t *testing.
 	if !ok || last.Role != message.RoleUser {
 		t.Fatalf("branch ends with %+v, want the compaction", last)
 	}
-	if part.Removed != 1 || !slices.Equal(part.Kept, []string{"todo"}) {
+	if part.DroppedCalls != 1 || !slices.Equal(part.KeptTools, []string{"todo"}) {
 		t.Errorf("compaction = %+v, want one call removed and todo kept", part)
 	}
 	if p := last.ParentID; p == nil || *p != "msg_answer" {
@@ -284,8 +303,14 @@ func TestSessionCompact_StoresACompactionThatRunsSendWithoutTheCalls(t *testing.
 		t.Errorf("sent the calls of %v, want todo's alone", names)
 	}
 	prompt := sent[len(sent)-1]
-	if text := prompt.TextContent(); text != CompactionNotice+"\nnow the tests" {
-		t.Errorf("sent the prompt %q, want the notice before it", text)
+	var texts []string
+	for _, p := range prompt.Content {
+		if tp, ok := p.(message.TextPart); ok {
+			texts = append(texts, tp.Text)
+		}
+	}
+	if !slices.Equal(texts, []string{CompactionNotice + "\n", "now the tests"}) {
+		t.Errorf("sent the prompt's text parts %q, want the notice on a line of its own and then the prompt", texts)
 	}
 	if !slices.ContainsFunc(sent, func(m agent.Message) bool { return m.TextContent() == "Reading." }) {
 		t.Error("the reply's text was not sent")

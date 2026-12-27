@@ -100,7 +100,7 @@ func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 		e.Parent = *m.ParentID
 	}
 	if p, ok := app.CompactionIn(m.Parts); ok && m.Role == message.RoleUser {
-		e.Compaction, e.Text = true, ToolCalls(p.Removed)
+		e.Compaction, e.Text = true, ToolCalls(p.DroppedCalls)
 		return e
 	}
 	var texts []string

@@ -15,7 +15,7 @@ const TypeCompaction message.ContentType = "compaction"
 // CompactionNotice is the text that stands for a compaction in what the runs
 // after it send: it leads the prompt that follows the compaction, so that
 // the model knows why the tool calls it made before are gone.
-const CompactionNotice = "[Earlier tool calls were removed to save context. Call the tools again if you need their results.]"
+const CompactionNotice = "[earlier tool calls were removed to save context]"
 
 // ErrNothingToCompact reports that a compaction would remove no tool call:
 // those the session's runs still send are all of tools a compaction keeps.
@@ -31,13 +31,13 @@ var ErrNothingToCompact = errors.New("nothing to compact")
 type CompactionPart struct {
 	// ID identifies the part.
 	ID message.PartID `json:"id,omitempty"`
-	// Removed counts the tool calls the compaction removed: those the runs
-	// still sent, as the compactions before it left them, of tools Kept does
-	// not name.
-	Removed int `json:"removed"`
-	// Kept names the tools whose calls the compaction kept, those that set
-	// agent.Tool.KeepOnCompact as it was stored, sorted.
-	Kept []string `json:"kept,omitempty"`
+	// DroppedCalls counts the tool calls the compaction dropped: those the
+	// runs still sent, as the compactions before it left them, of tools
+	// KeptTools does not name.
+	DroppedCalls int `json:"dropped_calls"`
+	// KeptTools names the tools whose calls the compaction kept, those that
+	// set agent.Tool.KeepOnCompact as it was stored, sorted.
+	KeptTools []string `json:"kept_tools,omitempty"`
 }
 
 func init() { message.RegisterPart[CompactionPart](TypeCompaction) }
@@ -95,8 +95,8 @@ func CompactHistory(msgs []message.Content) []message.Content {
 			keeps[i] = keep
 			continue
 		}
-		next := make(map[string]bool, len(p.Kept))
-		for _, name := range p.Kept {
+		next := make(map[string]bool, len(p.KeptTools))
+		for _, name := range p.KeptTools {
 			if keep == nil || keep[name] {
 				next[name] = true
 			}
@@ -128,7 +128,7 @@ func CompactHistory(msgs []message.Content) []message.Content {
 			// A change of tools stored before the next prompt comes before
 			// the prompt, so it leaves the notice to the prompt.
 		case m.Role == message.RoleUser:
-			m.Parts = slices.Concat([]message.ContentPart{noticePart(*notice)}, m.Parts)
+			m.Parts = slices.Concat([]message.ContentPart{noticePart(*notice, CompactionNotice+"\n")}, m.Parts)
 			notice = nil
 		default:
 			out = append(out, noticeMessage(*notice))
@@ -186,12 +186,14 @@ func sends(p message.ContentPart) bool {
 	return !meta
 }
 
-// noticePart returns the text part of CompactionNotice that stands for
-// compaction c, with the ID of c's CompactionPart, so that each request
-// sends the same part.
-func noticePart(c message.Content) message.TextPart {
+// noticePart returns the text part of text, CompactionNotice as it is sent,
+// that stands for compaction c, with the ID of c's CompactionPart, so that
+// each request sends the same part. The notice that leads a prompt ends in a
+// line break, as a model reads the text parts of a message back to back, so
+// that the prompt's text starts a line of its own.
+func noticePart(c message.Content, text string) message.TextPart {
 	p, _ := CompactionIn(c.Parts)
-	return message.TextPart{ID: p.ID, Text: CompactionNotice}
+	return message.TextPart{ID: p.ID, Text: text}
 }
 
 // noticeMessage returns the user message of CompactionNotice alone that
@@ -201,7 +203,7 @@ func noticeMessage(c message.Content) message.Content {
 		ID:        c.ID,
 		ParentID:  c.ParentID,
 		Role:      message.RoleUser,
-		Parts:     []message.ContentPart{noticePart(c)},
+		Parts:     []message.ContentPart{noticePart(c, CompactionNotice)},
 		CreatedAt: c.CreatedAt,
 	}
 }
@@ -264,7 +266,7 @@ func (s Session) compact() (int, error) {
 	msg := message.Content{
 		ID:    message.NewID(),
 		Role:  message.RoleUser,
-		Parts: []message.ContentPart{CompactionPart{ID: message.NewPartID(), Removed: n, Kept: kept}},
+		Parts: []message.ContentPart{CompactionPart{ID: message.NewPartID(), DroppedCalls: n, KeptTools: kept}},
 	}
 	sink := agent.PartSink{
 		Start: func(message.ContentPart) {},
@@ -277,6 +279,6 @@ func (s Session) compact() (int, error) {
 	if err := s.app.sessions.AppendMessage(s.ctx, s.id, &msg); err != nil {
 		return 0, err
 	}
-	s.Logger().Info("session compacted", "message", msg.ID, "removed", n, "kept", kept)
+	s.Logger().Info("session compacted", "message", msg.ID, "dropped_calls", n, "kept_tools", kept)
 	return n, nil
 }

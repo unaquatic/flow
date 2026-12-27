@@ -324,7 +324,7 @@ func TestTranscriptFrames(t *testing.T) {
 						Input: json.RawMessage(`{"command":"go test ./..."}`), Output: "ok",
 					}},
 				}},
-				{ID: "c1", Role: message.RoleUser, Parts: []message.ContentPart{app.CompactionPart{Removed: 214}}},
+				{ID: "c1", Role: message.RoleUser, Parts: []message.ContentPart{app.CompactionPart{DroppedCalls: 214}}},
 				{ID: "u2", Role: message.RoleUser, Parts: []message.ContentPart{message.TextPart{Text: "Now the benchmarks"}}},
 			}))
 		}},
@@ -2297,7 +2297,7 @@ func TestMenuFrames(t *testing.T) {
 				treeMsg("u1", "", message.RoleUser, "fix the divide bug"),
 				treeMsg("a1", "u1", message.RoleAgent, "Fixed it."),
 				{ID: "c1", ParentID: new(message.ID("a1")), Role: message.RoleUser,
-					Parts: []message.ContentPart{app.CompactionPart{Removed: 214, Kept: []string{"todo"}}}},
+					Parts: []message.ContentPart{app.CompactionPart{DroppedCalls: 214, KeptTools: []string{"todo"}}}},
 				treeMsg("u2", "c1", message.RoleUser, "now add the tests"),
 				treeMsg("a2", "u2", message.RoleAgent, "Added."),
 			}}))

@@ -16,11 +16,11 @@ var Migrations = []string{
 // migrationV4 changes no table: it gives user messages a meaning they did
 // not have. A user message whose message_parts hold a row of type
 // 'compaction' is no prompt: it marks where the session was compacted, its
-// data the number of tool calls the compaction removed and the names of the
-// tools it kept, as {"removed":12,"kept":["question","todo"]}. The runs after
-// it send none of the tool calls of the agent messages before it, but those
-// of the tools it kept, as app.CompactHistory leaves them out; the messages
-// stay stored whole. An older build reads such a part as empty text, and
+// data the number of tool calls the compaction dropped and the names of the
+// tools it kept, as {"dropped_calls":12,"kept_tools":["question","todo"]}.
+// The runs after it send none of the tool calls of the agent messages before
+// it, but those of the tools it kept, as app.CompactHistory leaves them out;
+// the messages stay stored whole. An older build reads such a part as empty text, and
 // would send the message as an empty prompt and the calls in full, so the
 // step stops it from using the tables.
 const migrationV4 = ``

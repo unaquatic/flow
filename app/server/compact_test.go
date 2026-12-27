@@ -9,9 +9,9 @@ import (
 )
 
 // TestCompact checks that POST /session/{id}/compact compacts the session,
-// reports the tool calls it removed, and that the stored compaction reads
+// reports the tool calls it dropped, and that the stored compaction reads
 // back as a message of a compaction part; and that compacting again finds
-// nothing to remove.
+// nothing to drop.
 func TestCompact(t *testing.T) {
 	ts, a := newTestServerApp(t)
 	sess := createSession(t, ts)
@@ -23,22 +23,22 @@ func TestCompact(t *testing.T) {
 
 	url := ts.URL + "/session/" + string(sess.ID) + "/compact"
 	var got CompactResponse
-	if status := doJSON(t, "POST", url, nil, &got); status != http.StatusOK || got.Removed != 1 {
-		t.Fatalf("compact = %d %+v, want 200 and one call removed", status, got)
+	if status := doJSON(t, "POST", url, nil, &got); status != http.StatusOK || got.DroppedCalls != 1 {
+		t.Fatalf("compact = %d %+v, want 200 and one call dropped", status, got)
 	}
 
 	var msgs []struct {
 		Role  string `json:"role"`
 		Parts []struct {
-			Type    string `json:"type"`
-			Removed int    `json:"removed"`
+			Type         string `json:"type"`
+			DroppedCalls int    `json:"dropped_calls"`
 		} `json:"parts"`
 	}
 	if status := doJSON(t, "GET", ts.URL+"/session/"+string(sess.ID)+"/message", nil, &msgs); status != http.StatusOK {
 		t.Fatalf("messages status = %d", status)
 	}
 	last := msgs[len(msgs)-1]
-	if len(msgs) != 3 || last.Role != "user" || len(last.Parts) == 0 || last.Parts[0].Type != "compaction" || last.Parts[0].Removed != 1 {
+	if len(msgs) != 3 || last.Role != "user" || len(last.Parts) == 0 || last.Parts[0].Type != "compaction" || last.Parts[0].DroppedCalls != 1 {
 		t.Errorf("messages end with %+v, want the compaction", last)
 	}
 

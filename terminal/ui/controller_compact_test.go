@@ -11,7 +11,7 @@ import (
 
 // compactionMsg returns a stored compaction that removed n tool calls.
 func compactionMsg(id, parent message.ID, n int) message.Content {
-	m := message.Content{ID: id, Role: message.RoleUser, Parts: []message.ContentPart{app.CompactionPart{Removed: n}}}
+	m := message.Content{ID: id, Role: message.RoleUser, Parts: []message.ContentPart{app.CompactionPart{DroppedCalls: n}}}
 	if parent != "" {
 		m.ParentID = &parent
 	}

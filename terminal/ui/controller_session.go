@@ -592,7 +592,7 @@ func ChatMessageOf(m message.Content) ChatMessage {
 		CreatedAt: m.CreatedAt,
 	}
 	if p, ok := cm.Compaction(); ok {
-		cm.Notice = &Notice{Text: CompactedText(p.Removed)}
+		cm.Notice = &Notice{Text: CompactedText(p.DroppedCalls)}
 	}
 	return cm
 }

@@ -183,14 +183,14 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCompact compacts the session where its head rests, as
-// app.Session.Compact does, and reports how many tool calls it removed.
+// app.Session.Compact does, and reports how many tool calls it dropped.
 func (s *Server) handleCompact(w http.ResponseWriter, r *http.Request) {
-	removed, err := s.session(r).Compact()
+	dropped, err := s.session(r).Compact()
 	if err != nil {
 		respondSessionErr(w, err)
 		return
 	}
-	respondJSON(w, http.StatusOK, CompactResponse{Removed: removed})
+	respondJSON(w, http.StatusOK, CompactResponse{DroppedCalls: dropped})
 }
 
 func (s *Server) handleUndo(w http.ResponseWriter, r *http.Request) {
@@ -289,9 +289,9 @@ type CheckoutRequest struct {
 
 // CompactResponse reports the outcome of POST /session/{id}/compact.
 type CompactResponse struct {
-	// Removed counts the tool calls the compaction removed from what the
-	// session's runs send.
-	Removed int `json:"removed"`
+	// DroppedCalls counts the tool calls the compaction dropped from what
+	// the session's runs send.
+	DroppedCalls int `json:"dropped_calls"`
 }
 
 // CheckoutResponse reports the outcome of a checkout.
