@@ -3,14 +3,14 @@
 |  esc cancel  ↑/↓ move  alt+←/→ fork  ctrl+o filter  ctrl+t hidden      |
 |  type search                                                           |
 |                                                                        |
-|  User add a Divide method to the calculator                            |
-|  Agent I'll add Divide with a zero check.                              |
-|  ├─ User also add tests                                                |
-|  │  Agent Added TestDivide.                                            |
+|  [user] add a Divide method to the calculator                          |
+|  [agent] I'll add Divide with a zero check.                            |
+|  ├─ [user] also add tests                                              |
+|  │  [agent] Added TestDivide.                                          |
 |  │                                                                     |
-|  └─ User use table-driven tests instead                                |
-|     Read calc_test.go                                                  |
-|     Edit calc_test.go                                                  |
+|  └─ [user] use table-driven tests instead                              |
+|     [read] calc_test.go                                                |
+|     [edit] calc_test.go                                                |
 |  [4/8]                                                                 |
 |                                                                        |
 |■                                                                       |
@@ -20,14 +20,14 @@
 |  BBB BBBBBB  BBB BBBB  BBBBBBB BBBB  BBBBBB BBBBBB  BBBBBB BBBBBB      |
 |  BBBB BBBBBB                                                           |
 |                                                                        |
-|  AAAA BBB B BBBBBB BBBBBB BB BBB BBBBBBBBBB                            |
-|  CCCCC BBBB BBB BBBBBB BBBB B BBBB BBBBBB                              |
-|  BB AAAA BBBB BBB BBBBB                                                |
-|  B  CCCCC BBBBB BBBBBBBBBBB                                            |
+|  AAAAAA BBB B BBBBBB BBBBBB BB BBB BBBBBBBBBB                          |
+|  CCCCCCC BBBB BBB BBBBBB BBBB B BBBB BBBBBB                            |
+|  BB AAAAAA BBBB BBB BBBBB                                              |
+|  B  CCCCCCC BBBBB BBBBBBBBBBB                                          |
 |  D                                                                     |
-|  EE EEEE EEE EEEEEEEEEEEE EEEEE EEEEEEE                                |
-|     EEEE EEEEEEEEEEEE                                                  |
-|     EEEE EEEEEEEEEEEE                                                  |
+|  EE EEEEEE EEE EEEEEEEEEEEE EEEEE EEEEEEE                              |
+|     EEEEEE EEEEEEEEEEEE                                                |
+|     EEEEEE EEEEEEEEEEEE                                                |
 |  BBBBB                                                                 |
 |                                                                        |
 |A                                                                       |

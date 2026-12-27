@@ -2,9 +2,9 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  User use table-driven tests instead                                   |
+|  [user] use table-driven tests instead                                 |
 |                                                                        |
-|  Agent Rewrote the tests as a table.                                   |
+|  [agent] Rewrote the tests as a table.                                 |
 |                                                                        |
 |■ table                                                                 |
 |                                                                        |
@@ -13,9 +13,9 @@
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  CCCC CCC CCCCCCCCCCCC CCCCC CCCCCCC                                   |
+|  CCCCCC CCC CCCCCCCCCCCC CCCCC CCCCCCC                                 |
 |                                                                        |
-|  CCCCC CCCCCCC CCC CCCCC CC C CCCCCC                                   |
+|  CCCCCCC CCCCCCC CCC CCCCC CC C CCCCCC                                 |
 |                                                                        |
 |A AAAAA                                                                 |
 |                                                                        |

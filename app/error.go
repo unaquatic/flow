@@ -41,6 +41,9 @@ const (
 	CodeNothingToRedo ErrorCode = "nothing_to_redo"
 	// CodeNothingToContinue reports that the transcript is empty.
 	CodeNothingToContinue ErrorCode = "nothing_to_continue"
+	// CodeNothingToCompact reports that a compaction would remove no tool
+	// call.
+	CodeNothingToCompact ErrorCode = "nothing_to_compact"
 	// CodeAlreadyThere reports a move that would leave the session where it
 	// is, as ErrAlreadyThere does.
 	CodeAlreadyThere ErrorCode = "already_there"
@@ -165,6 +168,7 @@ var errorCodes = []struct {
 	{ErrNothingToUndo, CodeNothingToUndo},
 	{ErrNothingToRedo, CodeNothingToRedo},
 	{ErrNothingToContinue, CodeNothingToContinue},
+	{ErrNothingToCompact, CodeNothingToCompact},
 	{ErrAlreadyThere, CodeAlreadyThere},
 	{ErrNoBranches, CodeNoBranches},
 	{extension.ErrRefused, CodeRefused},

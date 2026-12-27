@@ -666,9 +666,9 @@ func TestTreeInsertLine(t *testing.T) {
 		id   message.ID
 		want []string
 	}{
-		{id: "a1", want: []string{"  Agent I'll add Divide with a zero check.", "→", "  ├─ User also add tests"}},
-		{id: "u2", want: []string{"  ├─ User also add tests", "→ │", "  │  Agent Added TestDivide."}},
-		{id: "a2", want: []string{"  │  Agent Added TestDivide.", "→ │", "  └─ User use table-driven tests instead"}},
+		{id: "a1", want: []string{"  [agent] I'll add Divide with a zero check.", "→", "  ├─ [user] also add tests"}},
+		{id: "u2", want: []string{"  ├─ [user] also add tests", "→ │", "  │  [agent] Added TestDivide."}},
+		{id: "a2", want: []string{"  │  [agent] Added TestDivide.", "→ │", "  └─ [user] use table-driven tests instead"}},
 	} {
 		t.Run(string(tt.id), func(t *testing.T) {
 			st := NewSessionTree(forkedTree("a2"))
@@ -686,9 +686,9 @@ func TestTreeInsertLine(t *testing.T) {
 	}
 }
 
-// TestTreeLinesLabels checks that the tree labels its rows as the transcript
-// names them, "User", "Agent", or a tool's label, with no colon, and gives
-// each tool call of a message of calls alone a row of its own.
+// TestTreeLinesLabels checks that the tree tags its rows "[user]", "[agent]",
+// or a tool's name in brackets, such as "[read]", and gives each tool call of
+// a message of calls alone a row of its own.
 func TestTreeLinesLabels(t *testing.T) {
 	st := NewSessionTree(forkedTree("a4"))
 	var got []string
@@ -700,17 +700,34 @@ func TestTreeLinesLabels(t *testing.T) {
 		got = slices.Delete(got, i, i+1)
 	}
 	want := []string{
-		"User add a Divide method to the calculator",
-		"Agent I'll add Divide with a zero check.",
-		"User use table-driven tests instead",
-		"Read calc_test.go",
-		"Edit calc_test.go",
-		"Agent Rewrote the tests as a table.",
-		"User also add tests",
-		"Agent Added TestDivide.",
+		"[user] add a Divide method to the calculator",
+		"[agent] I'll add Divide with a zero check.",
+		"[user] use table-driven tests instead",
+		"[read] calc_test.go",
+		"[edit] calc_test.go",
+		"[agent] Rewrote the tests as a table.",
+		"[user] also add tests",
+		"[agent] Added TestDivide.",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("rows:\n%q\nwant:\n%q", got, want)
+	}
+}
+
+// TestTreeEntryMatchesToolTag checks that the tree's search finds a tool
+// call both by the name the model calls it and by its row's snake-case tag.
+func TestTreeEntryMatchesToolTag(t *testing.T) {
+	call := message.ToolPart{CallID: "c1", Name: "webSearch", State: message.ToolStateCompleted{
+		Input: json.RawMessage(`{"query":"go iterators"}`),
+	}}
+	e := NewTreeEntry(treeMsg("a1", "u1", message.RoleAgent, "", call))
+	for _, tokens := range [][]string{{"websearch"}, {"web_search"}, {"web_search", "iterators"}} {
+		if !e.Matches(tokens) {
+			t.Errorf("Matches(%q) = false, want true", tokens)
+		}
+	}
+	if e.Matches([]string{"web_fetch"}) {
+		t.Error(`Matches("web_fetch") = true, want false`)
 	}
 }
 
@@ -807,7 +824,7 @@ func TestTreeLinesTagHidden(t *testing.T) {
 	for _, l := range lines {
 		plain = append(plain, l.PlainText())
 	}
-	for _, want := range []string{"│  └─ [title] User Summarize the user request", "│     [title] Agent Divide with tests", "│  Agent Added TestDivide."} {
+	for _, want := range []string{"│  └─ [title] [user] Summarize the user request", "│     [title] [agent] Divide with tests", "│  [agent] Added TestDivide."} {
 		if !slices.ContainsFunc(plain, func(l string) bool { return strings.Contains(l, want) }) {
 			t.Errorf("lines = %q, want one holding %q", plain, want)
 		}

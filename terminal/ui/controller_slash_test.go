@@ -42,7 +42,7 @@ func TestSlashMenuOrder(t *testing.T) {
 		// Every command, group after group, with no gap between groups,
 		// and without /demo while debug is off.
 		{name: "slash", text: "/", want: []Command{
-			CommandResume, CommandNew, CommandModel, CommandStatus, CommandUsage,
+			CommandResume, CommandNew, CommandCompact, CommandModel, CommandStatus, CommandUsage,
 			CommandUndo, CommandRedo, CommandContinue, CommandCheckout,
 			CommandCopy, CommandExport,
 			CommandConfig, CommandLogin, CommandHelp, CommandQuit,

@@ -150,7 +150,9 @@ type ExpandHook interface {
 }
 
 // PromptHook adds parts to each prompt, after its text, before the prompt is
-// stored and the run that answers it starts.
+// stored and the run that answers it starts. The app asks it too for each
+// compaction, a user message that app.Session.Compact stores as a prompt is
+// stored, which no run answers: its Prompt has neither Text nor Model.
 type PromptHook interface {
 	Extension
 	// OnPrompt adds parts to prompt p through sink. ctx is the session's,

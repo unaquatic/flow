@@ -483,6 +483,34 @@ func TestToolLabel(t *testing.T) {
 	}
 }
 
+// TestToolTag checks that the session tree tags a tool by its name in snake
+// case, in brackets, whatever separators or camel case the name uses, with
+// invalid UTF-8 replaced and a name with no words tagged as an unnamed tool.
+func TestToolTag(t *testing.T) {
+	tests := map[string]string{
+		"bash":                 "[bash]",
+		"web_search":           "[web_search]",
+		"webSearch":            "[web_search]",
+		"WebSearch":            "[web_search]",
+		"web-search":           "[web_search]",
+		"todo.write":           "[todo_write]",
+		"github__create_issue": "[github_create_issue]",
+		"HTTPRequest":          "[http_request]",
+		"readS3File":           "[read_s3_file]",
+		"READ_FILE":            "[read_file]",
+		"élan":                 "[élan]",
+		"":                     "[tool]",
+		"  ":                   "[tool]",
+		"__":                   "[tool]",
+		"\xffbroken":           "[\uFFFDbroken]",
+	}
+	for name, want := range tests {
+		if got := ToolTag(name); got != want {
+			t.Errorf("ToolTag(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
 // FuzzToolLabel checks that every label has words, and that none keeps a
 // separator, such as an underscore, or the bytes of a name that are not valid
 // UTF-8.

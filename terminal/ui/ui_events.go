@@ -61,6 +61,8 @@ func (ui *UI) ProcessEvent(evt UIEvent) {
 		ui.OnUndoRequested(e)
 	case EventRedoRequested:
 		ui.OnRedoRequested(e)
+	case EventCompactRequested:
+		ui.OnCompactRequested(e)
 	case EventUsageRequested:
 		ui.OnUsageRequested(e)
 	case EventTreeShow:
@@ -295,6 +297,9 @@ func (ui *UI) OnUndoRequested(EventUndoRequested) { ui.RequestUndo() }
 
 // OnRedoRequested starts a move forward one turn off the event loop.
 func (ui *UI) OnRedoRequested(EventRedoRequested) { ui.RequestRedo() }
+
+// OnCompactRequested compacts the active session off the event loop.
+func (ui *UI) OnCompactRequested(EventCompactRequested) { ui.RequestCompact() }
 
 // OnUsageRequested reads the subscription usage of every provider off the
 // event loop, and shows it once read.

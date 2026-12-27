@@ -259,6 +259,11 @@ type EventUndoRequested struct{}
 // deferred result as EventUndoRequested.
 type EventRedoRequested struct{}
 
+// EventCompactRequested asks the UI to compact the active session. The UI
+// runs the compaction off the event loop, as it runs a move, so the result
+// arrives later, as for EventUndoRequested.
+type EventCompactRequested struct{}
+
 // EventUsageRequested asks the UI to read the subscription usage of every
 // provider. The UI reads it off the event loop, since the providers answer
 // over the network, so the notice that shows it arrives later.
@@ -460,6 +465,7 @@ func (EventTitleSet) uiEvent()             {}
 func (EventProgressSet) uiEvent()          {}
 func (EventUndoRequested) uiEvent()        {}
 func (EventRedoRequested) uiEvent()        {}
+func (EventCompactRequested) uiEvent()     {}
 func (EventUsageRequested) uiEvent()       {}
 func (EventTreeShow) uiEvent()             {}
 func (EventTreeMoveRequested) uiEvent()    {}

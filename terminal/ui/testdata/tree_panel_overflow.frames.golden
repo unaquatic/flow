@@ -2,13 +2,13 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  Agent message 24                                                      |
-|  User message 25                                                       |
-|  Agent message 26                                                      |
-|  User message 27                                                       |
-|  Agent message 28                                                      |
-|  User message 29                                                       |
-|  Agent message 30                                                      |
+|  [agent] message 24                                                    |
+|  [user] message 25                                                     |
+|  [agent] message 26                                                    |
+|  [user] message 27                                                     |
+|  [agent] message 28                                                    |
+|  [user] message 29                                                     |
+|  [agent] message 30                                                    |
 |                                                                        |
 |  [30/30]                                                               |
 |                                                                        |
@@ -24,13 +24,13 @@
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  CCCCC BBBBBBB BB                                                      |
-|  AAAA BBBBBBB BB                                                       |
-|  CCCCC BBBBBBB BB                                                      |
-|  AAAA BBBBBBB BB                                                       |
-|  CCCCC BBBBBBB BB                                                      |
-|  AAAA BBBBBBB BB                                                       |
-|  CCCCC BBBBBBB BB                                                      |
+|  CCCCCCC BBBBBBB BB                                                    |
+|  AAAAAA BBBBBBB BB                                                     |
+|  CCCCCCC BBBBBBB BB                                                    |
+|  AAAAAA BBBBBBB BB                                                     |
+|  CCCCCCC BBBBBBB BB                                                    |
+|  AAAAAA BBBBBBB BB                                                     |
+|  CCCCCCC BBBBBBB BB                                                    |
 |                                                                        |
 |  BBBBBBB                                                               |
 |                                                                        |

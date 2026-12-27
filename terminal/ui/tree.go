@@ -82,10 +82,15 @@ type TreeEntry struct {
 	// puts in the input to edit and send again. It is empty for other
 	// messages.
 	Prompt string
+	// Compaction reports whether the message is a compaction, whose Text
+	// counts the tool calls it removed, as ToolCalls counts them.
+	Compaction bool
 }
 
 // NewTreeEntry summarizes m for its row in the session tree. A part that
-// exts, the UI's extensions, show as text, as PartText gives it, is text.
+// exts, the UI's extensions, show as text, as PartText gives it, is text. A
+// compaction's text counts the tool calls it removed, as ToolCalls counts
+// them, and it has no prompt.
 func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 	e := TreeEntry{ID: m.ID, Role: m.Role, Type: m.Type}
 	if e.Type.IsChat() {
@@ -93,6 +98,10 @@ func NewTreeEntry(m message.Content, exts ...Extension) TreeEntry {
 	}
 	if m.ParentID != nil {
 		e.Parent = *m.ParentID
+	}
+	if p, ok := app.CompactionIn(m.Parts); ok && m.Role == message.RoleUser {
+		e.Compaction, e.Text = true, ToolCalls(p.DroppedCalls)
+		return e
 	}
 	var texts []string
 	for _, part := range m.Parts {
@@ -168,11 +177,12 @@ func (e TreeEntry) Split() []TreeEntry {
 func (e TreeEntry) Hidden() bool { return e.Type != "" }
 
 // Matches reports whether e's type, role, text, or tool calls contain every
-// one of tokens, which are lower case.
+// one of tokens, which are lower case. A tool call matches by its name both
+// as the model calls it and as its row's tag shows it, in snake case.
 func (e TreeEntry) Matches(tokens []string) bool {
 	words := []string{string(e.Type), e.Role.String(), e.Text}
 	for _, call := range e.Tools {
-		words = append(words, call.Name, call.Input)
+		words = append(words, call.Name, SnakeName(call.Name), call.Input)
 	}
 	text := strings.ToLower(strings.Join(words, " "))
 	return !slices.ContainsFunc(tokens, func(tok string) bool { return !strings.Contains(text, tok) })

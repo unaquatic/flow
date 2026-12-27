@@ -16,6 +16,7 @@ type Command string
 const (
 	CommandResume   Command = "resume"
 	CommandNew      Command = "new"
+	CommandCompact  Command = "compact"
 	CommandModel    Command = "model"
 	CommandStatus   Command = "status"
 	CommandUsage    Command = "usage"
@@ -91,6 +92,7 @@ var SlashCommandGroups = [][]SlashCommand{
 			Desc: "Resume a session from history", Run: (*Service).HandleSessionList},
 		{Name: CommandNew, Aliases: []Command{"clear"},
 			Desc: "Clear the chat and start over", Run: (*Service).ClearMessages},
+		{Name: CommandCompact, Desc: "Drop tool calls, keep the chat", Run: (*Service).HandleCompact},
 		{Name: CommandModel, Desc: "Switch the model and effort", Run: (*Service).ShowModelMenu},
 		{Name: CommandStatus, Aliases: []Command{"info"},
 			Desc: "Show the version and session info", Run: (*Service).ShowInfo},

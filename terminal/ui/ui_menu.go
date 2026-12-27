@@ -342,8 +342,8 @@ func (p *PromptPreview) Part() (FitPart, bool) {
 // and none came before, and otherwise a count of the earlier prompts, those
 // not given among them, such as "[31 earlier]", above the latest that fit
 // in the other rows, or the latest alone in a single row. Each prompt follows
-// a "User" label in the color of a prompt's marker, as RoleMarkerFg gives it
-// and the session tree labels prompts, and every row lines up with the
+// a "[user]" tag in the color of a prompt's marker, as RoleMarkerFg gives it
+// and the session tree tags prompts, and every row lines up with the
 // session list's text, past its arrow.
 func PromptLines(prompts []string, earlier, n int, theme *style.Theme) []style.StyledText {
 	if n <= 0 || len(prompts) == 0 {
@@ -367,7 +367,7 @@ func PromptLines(prompts []string, earlier, n int, theme *style.Theme) []style.S
 		}
 	}
 	for _, prompt := range shown {
-		lines = append(lines, style.NewStyledText(text("  "), user("User "), text(prompt)))
+		lines = append(lines, style.NewStyledText(text("  "), user(RoleTag(message.RoleUser)+" "), text(prompt)))
 	}
 	return lines
 }

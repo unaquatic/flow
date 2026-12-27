@@ -407,10 +407,12 @@ func (s Session) change(op func() (MoveResult, error)) (MoveResult, error) {
 	return moved, nil
 }
 
-// historyFromLog rebuilds provider history from the session's active branch.
-// Each message keeps the provider and model ID of the variant it names, as
-// the catalog tells its mode and effort apart, so that its reasoning goes
-// back only to that model; a message that names none keeps neither.
+// historyFromLog rebuilds provider history from the session's active branch,
+// without the tool calls its compactions removed, as CompactHistory leaves
+// them out. Each message keeps the provider and model ID of the variant it
+// names, as the catalog tells its mode and effort apart, so that its
+// reasoning goes back only to that model; a message that names none keeps
+// neither.
 func (s Session) historyFromLog() ([]agent.Message, error) {
 	msgs, err := s.app.sessions.Branch(s.ctx, s.id)
 	if err != nil {
@@ -431,6 +433,7 @@ func (s Session) historyThrough(id message.ID) ([]agent.Message, error) {
 
 // history returns msgs as provider history, as historyFromLog describes.
 func (s Session) history(msgs []message.Content) []agent.Message {
+	msgs = CompactHistory(msgs)
 	cat := s.app.Models().Catalog()
 	out := make([]agent.Message, 0, len(msgs))
 	for _, m := range msgs {

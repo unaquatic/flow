@@ -110,6 +110,41 @@ func Tag(name string) string {
 	return "[" + name + "]"
 }
 
+// RoleTag returns the tag that names role in the session tree and the
+// session list's preview, such as "[user]" or "[agent]".
+func RoleTag(role message.Role) string {
+	return Tag(role.String())
+}
+
+// ToolTag returns the tag that names a tool in the session tree: its name in
+// snake case, as SnakeName gives it, such as "[bash]" for "bash" and
+// "[web_search]" for "webSearch" or "web-search", or the lower-case
+// UnnamedToolLabel for a name with no words.
+func ToolTag(name string) string {
+	snake := SnakeName(name)
+	if snake == "" {
+		snake = strings.ToLower(UnnamedToolLabel)
+	}
+	return Tag(snake)
+}
+
+// SnakeName returns the words of an identifier, such as a tool's name, as
+// NameWords splits them, in lower case and joined by underscores, such as
+// "web_search" for "webSearch", "web-search", or "WebSearch", and
+// "http_request" for "HTTPRequest". Bytes of name that are not valid UTF-8
+// show as U+FFFD, and a name with no words is "".
+func SnakeName(name string) string {
+	var words []string
+	for word := range NameWords(strings.ToValidUTF8(name, "\uFFFD")) {
+		words = append(words, strings.ToLower(word))
+	}
+	return strings.Join(words, "_")
+}
+
+// ContextTag names the system message a session opens with in the session
+// tree, as ContextLabel heads its box in the transcript.
+var ContextTag = Tag(strings.ToLower(ContextLabel))
+
 // FormatTokens formats a token count in thousands, or in millions from a
 // million, with a K or M suffix: to one decimal place below ten, and whole
 // from ten. A count below a hundred shows as 0.1K, so that no count but zero

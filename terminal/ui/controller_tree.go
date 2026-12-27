@@ -99,8 +99,9 @@ func (s *Service) ToggleTreeHidden() []UIEvent {
 }
 
 // ChooseTreeRow closes the session tree and checks out the selected message.
-// A reply ends the transcript at it; a prompt ends it before it and goes back
-// in the input, so that sending it again opens a branch beside it. A message
+// A reply ends the transcript at it, as does a compaction; a prompt ends it
+// before it and goes back in the input, so that sending it again opens a
+// branch beside it. A message
 // off the conversation cannot be checked out, so choosing one leaves the tree
 // open. The move stops the active run and completes off the event loop.
 func (s *Service) ChooseTreeRow() []UIEvent {
@@ -117,7 +118,7 @@ func (s *Service) ChooseTreeRow() []UIEvent {
 	}
 	closed := s.CancelBanner()
 	s.Stop()
-	return append(closed, EventTreeMoveRequested{MessageID: e.ID, Edit: e.Role == message.RoleUser, Prompt: e.Prompt})
+	return append(closed, EventTreeMoveRequested{MessageID: e.ID, Edit: e.Role == message.RoleUser && !e.Compaction, Prompt: e.Prompt})
 }
 
 // CompleteTreeMove reports what a finished move to a message chosen in the

@@ -32,6 +32,16 @@ func (ui *UI) RequestTreeMove(e EventTreeMoveRequested) {
 	})
 }
 
+// RequestCompact compacts the active session off the event loop, as a move
+// runs, since the compaction records the workspace as a prompt does.
+func (ui *UI) RequestCompact() {
+	run := func(s app.Session) (app.MoveResult, error) {
+		_, err := s.Compact()
+		return app.MoveResult{}, err
+	}
+	ui.move(run, func(_ app.MoveResult, err error) []UIEvent { return ui.service.CompleteCompact(err) })
+}
+
 // move runs a history move of the active session off the event loop, once
 // the operation in progress on the session has released it, and applies
 // report back on the loop. The queue holds until the move finishes, and then

@@ -2,6 +2,7 @@
 |■ Help                                                                  |
 |  /resume      Resume a session from history                            |
 |  /new         Clear the chat and start over                            |
+|  /compact     Drop tool calls, keep the chat                           |
 |  /model       Switch the model and effort                              |
 |  /status      Show the version and session info                        |
 |  /usage       Show subscription limits                                 |
@@ -32,11 +33,11 @@
 |                                                                        |
 |                                                                        |
 |                                                                        |
-|                                                                        |
 === fg ===
 |A AAAA                                                                  |
 |  BBBBBBB      AAAAAA A AAAAAAA AAAA AAAAAAA                            |
 |  BBBB         AAAAA AAA AAAA AAA AAAAA AAAA                            |
+|  BBBBBBBB     AAAA AAAA AAAAAA AAAA AAA AAAA                           |
 |  BBBBBB       AAAAAA AAA AAAAA AAA AAAAAA                              |
 |  BBBBBBB      AAAA AAA AAAAAAA AAA AAAAAAA AAAA                        |
 |  BBBBBB       AAAA AAAAAAAAAAAA AAAAAA                                 |
@@ -60,7 +61,6 @@
 |  BBBBBB       AAA AA AAAAA AAA AAAAA AAA                               |
 |  BBBBBBBBB    AAAAA AAA AAAAAAAAA AAAAAA                               |
 |  BBBBBBBBB    AAAAAA AAA AAAAAAAAAA                                    |
-|                                                                        |
 |                                                                        |
 |                                                                        |
 |                                                                        |

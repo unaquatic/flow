@@ -38,10 +38,14 @@ func (s *Service) HandleUndo() []UIEvent {
 
 // LastPrompt returns the text of the latest prompt among msgs, the one an
 // undo moves back over, as message.PartsText joins its text parts, or ""
-// when msgs hold no prompt. The files a prompt attached are not text, and
-// are left out.
+// when msgs hold no prompt, or when a compaction comes after it, which the
+// undo moves back over instead. The files a prompt attached are not text,
+// and are left out.
 func LastPrompt(msgs []ChatMessage) string {
 	for _, m := range slices.Backward(msgs) {
+		if _, ok := m.Compaction(); ok {
+			return ""
+		}
 		if m.Notice == nil && m.Role == message.RoleUser {
 			return message.PartsText(m.Parts)
 		}

@@ -96,12 +96,12 @@ func (ui *UI) DrawTree(v TreeView) {
 }
 
 // TreeLines returns the lines of the session tree's rows: the tree's
-// connectors, and each message's text behind a colored label: "User",
-// "Agent", or the label of the tool a row's call runs, as the transcript
-// names it, such as "Read calc.go". The labels take the colors the
-// transcript marks the same rows with: "User" and "Agent" those of their
-// markers, as RoleMarkerFg gives them, and a tool's label the theme's
-// TextMuted, as are the text after the labels and the connectors. A row of a
+// connectors, and each message's text behind a colored tag: "[user]",
+// "[agent]", "[context]", or the tag of the tool a row's call runs, as
+// ToolTag gives it, such as "[read] calc.go". The tags take the colors the
+// transcript marks the same rows with: "[user]" and "[agent]" those of their
+// markers, as RoleMarkerFg gives them, and a tool's tag the theme's
+// TextMuted, as are the text after the tags and the connectors. A row of a
 // fork off the conversation opens with its type's tag, such as "[title]".
 //
 // The rows of the transcript, from its root to the head, keep their colors,
@@ -139,25 +139,27 @@ func TreeLines(v TreeView, theme *style.Theme) []style.StyledText {
 			chunks = append(chunks, dim(Tag(string(e.Type))+" "))
 		}
 		switch {
+		case e.Compaction:
+			chunks = append(chunks, muted(CompactTag+" "), muted(e.Text))
 		case e.Role == message.RoleUser:
-			chunks = append(chunks, user("User "), text(e.Text))
+			chunks = append(chunks, user(RoleTag(message.RoleUser)+" "), text(e.Text))
 		case e.Role == message.RoleSystem && e.Text == "" && e.SetsTools:
 			// A system message that holds tools alone, as a change of tools
 			// stores it, counts them.
-			chunks = append(chunks, muted(ContextLabel+" "), muted(ToolCount(e.ToolSet)))
+			chunks = append(chunks, muted(ContextTag+" "), muted(ToolCount(e.ToolSet)))
 		case e.Role == message.RoleSystem:
-			chunks = append(chunks, muted(ContextLabel+" "), muted(e.Text))
+			chunks = append(chunks, muted(ContextTag+" "), muted(e.Text))
 		case e.ToolsOnly():
 			call := e.Tools[0]
 			if call.Input == "" {
-				chunks = append(chunks, tool(ToolLabel(call.Name)))
+				chunks = append(chunks, tool(ToolTag(call.Name)))
 				break
 			}
-			chunks = append(chunks, tool(ToolLabel(call.Name)+" "), text(call.Input))
+			chunks = append(chunks, tool(ToolTag(call.Name)+" "), text(call.Input))
 		case e.Role == message.RoleAgent && e.Text == "":
-			chunks = append(chunks, agent("Agent "), muted("[no content]"))
+			chunks = append(chunks, agent(RoleTag(message.RoleAgent)+" "), muted("[no content]"))
 		case e.Role == message.RoleAgent:
-			chunks = append(chunks, agent("Agent "), text(e.Text))
+			chunks = append(chunks, agent(RoleTag(message.RoleAgent)+" "), text(e.Text))
 		default:
 			chunks = append(chunks, dim(Tag(e.Role.String())+" "), text(e.Text))
 		}

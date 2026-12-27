@@ -255,7 +255,7 @@ func TestFitInputBoxSessionPromptsFillTheWindow(t *testing.T) {
 	lines := strings.Split(preview.Text.PlainText(), "\n")
 	// The divider takes a row, and the count another.
 	earlier := fmt.Sprintf("  [%d earlier]", len(prompts)-(shown-2))
-	if len(lines) != shown-1 || lines[0] != earlier || lines[len(lines)-1] != "  User prompt 40" {
+	if len(lines) != shown-1 || lines[0] != earlier || lines[len(lines)-1] != "  [user] prompt 40" {
 		t.Errorf("rows = %q, want %d rows from %q to the latest prompt", lines, shown-1, earlier)
 	}
 	if ui.service.state.MenuRows != 0 {

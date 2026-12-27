@@ -2,10 +2,10 @@
 |■ Session tree [↑/↓ move] [alt+←/→ fork] [ctrl+o filter]                |
 |               [ctrl+t hidden] [esc cancel]                             |
 |                                                                        |
-|  User add a Divide method to the calculator                            |
-|  ├─ User also add tests                                                |
+|  [user] add a Divide method to the calculator                          |
+|  ├─ [user] also add tests                                              |
 |  │                                                                     |
-|  └─ User use table-driven tests instead                                |
+|  └─ [user] use table-driven tests instead                              |
 |  [user]                                                                |
 |                                                                        |
 |■                                                                       |
@@ -15,10 +15,10 @@
 |A AAAAAAA AAAA BBBB BBBBB BBBBBBBB BBBBB BBBBBBB BBBBBBB                |
 |               BBBBBBB BBBBBBB BBBB BBBBBBB                             |
 |                                                                        |
-|  AAAA BBB B BBBBBB BBBBBB BB BBB BBBBBBBBBB                            |
-|  BB AAAA BBBB BBB BBBBB                                                |
+|  AAAAAA BBB B BBBBBB BBBBBB BB BBB BBBBBBBBBB                          |
+|  BB AAAAAA BBBB BBB BBBBB                                              |
 |  C                                                                     |
-|  DD DDDD DDD DDDDDDDDDDDD DDDDD DDDDDDD                                |
+|  DD DDDDDD DDD DDDDDDDDDDDD DDDDD DDDDDDD                              |
 |  BBBBBB                                                                |
 |                                                                        |
 |A                                                                       |
