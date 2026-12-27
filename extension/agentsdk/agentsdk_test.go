@@ -24,15 +24,7 @@ func fake(t *testing.T) (*Provider, string) {
 	configDir := t.TempDir()
 	env := append(os.Environ(), fakeEnv+"=1", fakeLogEnv+"="+logPath, "CLAUDE_CONFIG_DIR="+configDir, "CLAUDECODE=1")
 	sessions := NewSessions(Options{Command: os.Args[0], Dir: t.TempDir(), Environ: env, ConfigDir: configDir, StartTimeout: 20 * time.Second})
-	t.Cleanup(func() {
-		sessions.mu.Lock()
-		for _, s := range sessions.sessions {
-			if s.Process != nil {
-				s.Process.Close()
-			}
-		}
-		sessions.mu.Unlock()
-	})
+	t.Cleanup(sessions.Close)
 	return &Provider{ID: ProviderID, Sessions: sessions}, logPath
 }
 
@@ -57,6 +49,28 @@ func fakeLog(t *testing.T, path string) []fakeLine {
 // starts returns the start lines of log.
 func starts(log []fakeLine) []fakeLine {
 	return slices.DeleteFunc(slices.Clone(log), func(l fakeLine) bool { return l.Kind != "start" })
+}
+
+// requests returns what each request of log sent the model, in order.
+func requests(log []fakeLine) [][]string {
+	var out [][]string
+	for _, l := range log {
+		if l.Kind == "request" {
+			out = append(out, l.Request)
+		}
+	}
+	return out
+}
+
+// transcripts returns the paths of the transcripts in the configuration
+// directory of p's processes.
+func transcripts(t *testing.T, p *Provider) []string {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(p.Sessions.Options.ConfigDir, "projects", "*", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return paths
 }
 
 // echoTool is the tool the fake calls.
@@ -117,13 +131,16 @@ func TestStream_Prompts(t *testing.T) {
 	if s.System != "Be brief." || !slices.Equal(s.Tools, []string{"echo"}) {
 		t.Errorf("system, tools = %q, %v; want the request's", s.System, s.Tools)
 	}
-	for _, want := range []string{"--model=model-x", "--tools=", "--setting-sources=", "--disable-slash-commands", "--effort=high", "--strict-mcp-config", "--no-session-persistence"} {
+	for _, want := range []string{"--model=model-x", "--tools=", "--setting-sources=", "--disable-slash-commands", "--effort=high", "--strict-mcp-config"} {
 		if !slices.Contains(s.Args, want) {
 			t.Errorf("args %v lack %s", s.Args, want)
 		}
 	}
 	if slices.ContainsFunc(s.Args, func(a string) bool { return strings.HasPrefix(a, "--resume") }) {
 		t.Errorf("args %v resume a transcript, want none for a new conversation", s.Args)
+	}
+	if slices.Contains(s.Args, "--no-session-persistence") {
+		t.Errorf("args %v keep no transcript, want one to resume after an undo", s.Args)
 	}
 	if s.Env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] != "4096" || s.Env["CLAUDECODE"] != "" || s.Env["CLAUDE_CODE_ENTRYPOINT"] != "sdk-go" || s.Env["MCP_TOOL_TIMEOUT"] == "" {
 		t.Errorf("env = %v, want the output limit, the SDK's entry point and tool timeout, and no CLAUDECODE", s.Env)
@@ -154,10 +171,10 @@ func TestStream_ToolCalls(t *testing.T) {
 	}
 }
 
-// TestStream_Replay checks that a request whose history the process does
-// not hold, as after an undo, goes to a new process, which resumes the
-// history from a transcript, its tool calls named as the model knows them,
-// and is sent the request's last prompt.
+// TestStream_Replay checks that a request whose history no process held, as
+// after a restart of flow, goes to a new process, which resumes the history
+// from a transcript, its tool calls named as the model knows them, and is
+// sent the request's last prompt.
 func TestStream_Replay(t *testing.T) {
 	p, logPath := fake(t)
 	ask(t, p, agent.NewUserMessage("hi"))
@@ -185,8 +202,143 @@ func TestStream_Replay(t *testing.T) {
 	if !strings.Contains(transcript, `"name":"`+ModelToolName("echo")+`"`) {
 		t.Errorf("transcript's tool call = %s, want it named %s", transcript, ModelToolName("echo"))
 	}
-	if entries, _ := filepath.Glob(filepath.Join(p.Sessions.Options.ConfigDir, "projects", "*", "*.jsonl")); len(entries) != 0 {
-		t.Errorf("transcripts left behind: %v", entries)
+}
+
+// TestStream_Undo checks that a request that goes on from an earlier point
+// of a conversation, as after an undo, sends the model the history before it
+// as the conversation sent it, the CLI's reminders among it, which only its
+// transcript tells, so that the API reads it from its prompt cache: whether
+// the process undone still runs or not, for an undo of a conversation that
+// was itself resumed, and up to the response before one that was cut short.
+func TestStream_Undo(t *testing.T) {
+	user := agent.NewUserMessage
+	// said returns the conversation after prompts, each answered.
+	said := func(t *testing.T, p *Provider, history []agent.Message, prompts ...string) []agent.Message {
+		t.Helper()
+		history = slices.Clone(history)
+		for _, prompt := range prompts {
+			history = append(history, user(prompt))
+			reply := ask(t, p, history...).Message
+			history = append(history, reply)
+			if call, ok := reply.Content[0].(message.ToolUsePart); ok {
+				history = append(history, agent.Message{Role: message.RoleUser, Content: []message.ContentPart{message.ToolResultPart{ToolUseID: call.CallID, Name: "echo", Text: "KIWI!"}}})
+				history = append(history, ask(t, p, history...).Message)
+			}
+		}
+		return history
+	}
+	// check checks that the last request sent starts with the first n
+	// entries that request i sent, and resumed a transcript.
+	check := func(t *testing.T, logPath string, i, n int) {
+		t.Helper()
+		reqs := requests(fakeLog(t, logPath))
+		last := reqs[len(reqs)-1]
+		if len(last) <= n || !slices.Equal(last[:n], reqs[i][:n]) {
+			t.Errorf("request after the undo sent\n%s\nwant it to start with\n%s", strings.Join(last, "\n"), strings.Join(reqs[i][:n], "\n"))
+		}
+	}
+
+	// The first turn sends the prompt, the reminder, the call, its result
+	// and the answer: 5 entries. Each later one sends 2 more.
+	first := []string{"call echo kiwi", "two", "three"}
+	t.Run("running", func(t *testing.T) {
+		p, logPath := fake(t)
+		conv := said(t, p, nil, first...)
+		ask(t, p, append(slices.Clone(conv[:6]), user("other"))...)
+		check(t, logPath, 3, 7)
+		if n := p.Sessions.Len(); n != 2 {
+			t.Errorf("%d processes, want the one undone kept for a redo beside the new one", n)
+		}
+	})
+	t.Run("stopped", func(t *testing.T) {
+		p, logPath := fake(t)
+		conv := said(t, p, nil, first...)
+		p.Sessions.mu.Lock()
+		p.Sessions.stop(p.Sessions.sessions[0])
+		p.Sessions.mu.Unlock()
+		ask(t, p, append(slices.Clone(conv[:6]), user("other"))...)
+		check(t, logPath, 3, 7)
+	})
+	t.Run("again", func(t *testing.T) {
+		p, logPath := fake(t)
+		conv := said(t, p, nil, first...)
+		other := said(t, p, conv[:6], "other", "more")
+		ask(t, p, append(slices.Clone(other[:8]), user("less"))...)
+		check(t, logPath, 5, 9)
+		ask(t, p, append(slices.Clone(other[:4]), user("back"))...)
+		check(t, logPath, 3, 5)
+	})
+	t.Run("cut short", func(t *testing.T) {
+		p, logPath := fake(t)
+		conv := said(t, p, nil, first...)
+		if _, err := askErr(t, p, "session-a", append(slices.Clone(conv), user("cut"))...); err == nil {
+			t.Fatal("cut response = no error")
+		}
+		ask(t, p, append(slices.Clone(conv), user("cut"), agent.NewAgentMessage("half a rep"), user("go on"))...)
+		check(t, logPath, 4, 9)
+		reqs := requests(fakeLog(t, logPath))
+		if last := reqs[len(reqs)-1]; len(last) != 12 || !strings.Contains(last[10], "half a rep") {
+			t.Errorf("request after a cut response sent %v, want the cut turn after the 9 entries before it", last)
+		}
+	})
+	t.Run("not written", func(t *testing.T) {
+		p, logPath := fake(t)
+		conv := said(t, p, nil, first...)
+		for _, path := range transcripts(t, p) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := ask(t, p, append(slices.Clone(conv[:6]), user("other"))...).Message.TextContent(); got != "reply 1 to other (history 6)" {
+			t.Errorf("reply = %q, want the history resumed without the transcript", got)
+		}
+		if n := len(starts(fakeLog(t, logPath))); n != 2 {
+			t.Errorf("started %d processes, want 2", n)
+		}
+	})
+}
+
+// TestSessions_Close checks that the transcripts of the conversations, of
+// processes that run and that have stopped, are kept while they may be
+// resumed, and removed, with the processes, as the sessions close, and that
+// a conversation that never got a response, and a request that is Once,
+// leave none.
+func TestSessions_Close(t *testing.T) {
+	p, _ := fake(t)
+	hi := ask(t, p, agent.NewUserMessage("hi"))
+	ask(t, p, agent.NewUserMessage("hey"))
+	if _, err := askErr(t, p, "session-a", agent.NewUserMessage("fail")); err == nil {
+		t.Fatal("failed response = no error")
+	}
+	stream, err := p.Model("model-x").Stream(t.Context(), agent.Request{
+		Messages: []agent.Message{agent.NewSystemMessage("Be brief."), agent.NewUserMessage("hi"), hi.Message, agent.NewUserMessage("title")},
+		Tools:    []agent.ToolDefinition{echoTool}, CacheKey: "session-a", MaxTokens: 4096, Reasoning: &agent.Reasoning{Effort: agent.EffortHigh}, Once: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Collect(); err != nil {
+		t.Fatal(err)
+	}
+	p.Sessions.removals.Wait()
+	if got := transcripts(t, p); len(got) != 2 {
+		t.Errorf("transcripts = %v, want those of the 2 conversations", got)
+	}
+	p.Sessions.mu.Lock()
+	p.Sessions.stop(p.Sessions.sessions[0])
+	p.Sessions.mu.Unlock()
+	if got := transcripts(t, p); len(got) != 2 {
+		t.Errorf("transcripts = %v, want that of the stopped process kept", got)
+	}
+
+	New(Options{}).Close() // An extension that ran nothing has nothing to stop.
+	e := &Extension{Sessions: p.Sessions}
+	e.Close()
+	if got := transcripts(t, p); len(got) != 0 {
+		t.Errorf("transcripts left behind: %v", got)
+	}
+	if n := p.Sessions.Len(); n != 0 {
+		t.Errorf("%d processes left, want none", n)
 	}
 }
 

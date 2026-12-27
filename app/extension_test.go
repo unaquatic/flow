@@ -144,6 +144,42 @@ func TestNew_OffersTheToolsOfExtensions(t *testing.T) {
 	}
 }
 
+// closer is an extension.CloseHook that runs onClose as it is closed.
+type closer struct{ onClose func() }
+
+func (closer) Name() string { return "closer" }
+
+func (c closer) Close() { c.onClose() }
+
+// TestClose_ClosesExtensions checks that closing the app closes the
+// extensions that ask for it, once, while the database is still open.
+func TestClose_ClosesExtensions(t *testing.T) {
+	t.Chdir(t.TempDir())
+	home := t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, config.FileName), []byte(`{"catalog_source":"http://127.0.0.1:1"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var a *App
+	closed := 0
+	c := closer{func() {
+		closed++
+		if err := a.db.Ping(); err != nil {
+			t.Errorf("database as the extension closes: %v, want it open", err)
+		}
+	}}
+	a, err := New(t.Context(), config.NewService(home), Options{Extensions: []extension.Load{loadOf(&recorder{}), loadOf(c)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if closed != 0 {
+		t.Error("the extension was closed before the app")
+	}
+	a.Close()
+	if closed != 1 {
+		t.Errorf("the extension was closed %d times, want 1", closed)
+	}
+}
+
 // variantOf returns the model variant of m in the form Variant.String
 // writes.
 func variantOf(m message.Content) string {

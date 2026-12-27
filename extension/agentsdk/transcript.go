@@ -1,11 +1,13 @@
 package agentsdk
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -113,12 +115,80 @@ type TranscriptAssistant struct {
 	Usage map[string]int `json:"usage"`
 }
 
-// WriteTranscript writes msgs, the messages of a Messages request whose
-// tool calls name flow's tools, as a transcript of a new conversation in
-// folder cwd, with model as the writer of its responses, under the
-// projects folder of configDir, where the CLI finds it to resume. It
-// returns the conversation's ID, which --resume takes, and the file's path.
-func WriteTranscript(configDir, cwd, model string, msgs []messages.Message) (id, path string, err error) {
+// TranscriptPath returns the path of the transcript of conversation id in
+// folder cwd, under the projects folder of configDir, where the CLI keeps
+// it and finds it to resume.
+func TranscriptPath(configDir, cwd, id string) string {
+	return filepath.Join(configDir, "projects", ProjectKey(cwd), id+".jsonl")
+}
+
+// Reply is a response of a conversation, as the transcript the CLI keeps
+// of the conversation holds it.
+type Reply struct {
+	// Len is how many messages of the conversation there are through the
+	// response, itself the last.
+	Len int
+	// Digest identifies the response, as messages.ReplyDigest does.
+	Digest string
+	// UUID is that of the last entry of the response in the transcript.
+	UUID string
+}
+
+// KeptEntry is an entry of a transcript that the CLI wrote, by its fields:
+// a message, or what the CLI adds to one, such as its reminders of the
+// environment and the date, which it sends the model with the message.
+type KeptEntry map[string]json.RawMessage
+
+// UUID returns the entry's UUID, or "" for a line that is no part of the
+// conversation, such as the CLI's own records.
+func (e KeptEntry) UUID() string {
+	var id string
+	json.Unmarshal(e["uuid"], &id)
+	return id
+}
+
+// KeptEntries returns the entries of the transcript at path through the
+// last of replies that it holds, and the replies through that one. It
+// returns none when the file cannot be read or holds none of replies, as
+// when the CLI has not written them yet.
+func KeptEntries(path string, replies []Reply) ([]KeptEntry, []Reply) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, nil
+	}
+	defer f.Close()
+	var entries []KeptEntry
+	end, held := 0, 0 // how many entries and replies there are through the last reply found
+	r := bufio.NewReaderSize(f, 64<<10)
+	for held < len(replies) {
+		line, err := r.ReadBytes('\n')
+		if err != nil {
+			break
+		}
+		var e KeptEntry
+		if json.Unmarshal(line, &e) != nil || e.UUID() == "" {
+			continue
+		}
+		entries = append(entries, e)
+		id := e.UUID()
+		if i := slices.IndexFunc(replies[held:], func(p Reply) bool { return p.UUID == id }); i >= 0 {
+			end, held = len(entries), held+i+1
+		}
+	}
+	return entries[:end], replies[:held]
+}
+
+// WriteTranscript writes a transcript of a new conversation in folder cwd,
+// at its TranscriptPath: kept, the entries of an earlier transcript that
+// the conversation starts with, as KeptEntries returns them, and then msgs,
+// the messages of a Messages request that follow, whose tool calls name
+// flow's tools, with model as the writer of its responses. It returns the
+// conversation's ID, which --resume takes, and the file's path.
+//
+// The CLI sends the model kept as it sent them before, so that the API
+// reads them from its prompt cache. It sends msgs without the reminders it
+// adds to the messages it is sent itself, which flow does not know.
+func WriteTranscript(configDir, cwd, model string, kept []KeptEntry, msgs []messages.Message) (id, path string, err error) {
 	if cwd == "" {
 		cwd, _ = os.Getwd()
 	}
@@ -126,11 +196,10 @@ func WriteTranscript(configDir, cwd, model string, msgs []messages.Message) (id,
 		cwd = real
 	}
 	id = uuid.New().String()
-	dir := filepath.Join(configDir, "projects", ProjectKey(cwd))
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	path = TranscriptPath(configDir, cwd, id)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return "", "", err
 	}
-	path = filepath.Join(dir, id+".jsonl")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return "", "", err
@@ -138,7 +207,18 @@ func WriteTranscript(configDir, cwd, model string, msgs []messages.Message) (id,
 	enc := json.NewEncoder(f)
 	now := time.Now().UTC().Format("2006-01-02T15:04:05.000Z")
 	var parent *string
-	for i, m := range msgs {
+	for _, k := range kept {
+		k["sessionId"], _ = json.Marshal(id)
+		if err = enc.Encode(k); err != nil {
+			break
+		}
+		last := k.UUID()
+		parent = &last
+	}
+	for _, m := range msgs {
+		if err != nil {
+			break
+		}
 		e := TranscriptEntry{ParentUUID: parent, Type: "user", UUID: uuid.New().String(), Timestamp: now, UserType: "external", Cwd: cwd, SessionID: id}
 		switch m.Role {
 		case "assistant":
@@ -151,7 +231,7 @@ func WriteTranscript(configDir, cwd, model string, msgs []messages.Message) (id,
 			}
 			e.Type = "assistant"
 			e.Message = TranscriptAssistant{
-				ID: "msg_flow_" + strconv.Itoa(i), Type: "message", Role: "assistant", Model: model,
+				ID: "msg_flow_" + e.UUID, Type: "message", Role: "assistant", Model: model,
 				Content: blocks, StopReason: stop, Usage: map[string]int{"input_tokens": 0, "output_tokens": 0},
 			}
 		default:

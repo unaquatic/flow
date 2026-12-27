@@ -151,7 +151,7 @@ func isFile(p string) bool {
 }
 
 // Launch is how a process starts: the model and settings of its
-// conversation, and the transcript it resumes.
+// conversation, and the transcript it keeps or resumes.
 type Launch struct {
 	// Model is the model's ID, as the CLI takes it.
 	Model string
@@ -165,12 +165,17 @@ type Launch struct {
 	// MaxTokens limits each response's output tokens, or zero to leave it
 	// to the CLI.
 	MaxTokens int
-	// Resume is the session ID of the transcript to resume, or empty for
-	// none.
+	// Resume is the ID of the conversation to resume from its transcript,
+	// or empty for a new one.
 	Resume string
-	// Transcript is the path of that transcript, which the process removes
-	// once the CLI has read it.
-	Transcript string
+	// SessionID is the ID of a new conversation, or empty to leave it to
+	// the CLI.
+	SessionID string
+	// Once has the CLI keep no transcript of the conversation, which no
+	// process then resumes. Without it the CLI adds the conversation to
+	// the transcript it resumes, or that of SessionID, as TranscriptPath
+	// names it.
+	Once bool
 }
 
 // Args returns the arguments of the claude command for l, whose system
@@ -190,12 +195,17 @@ func (l Launch) Args(system string) []string {
 		"--permission-prompt-tool=stdio",
 		"--setting-sources=",
 		"--disable-slash-commands",
-		"--no-session-persistence",
 		"--model=" + l.Model,
 	}
 	args = append(args, EffortArgs(l.Reasoning)...)
-	if l.Resume != "" {
+	if l.Once {
+		args = append(args, "--no-session-persistence")
+	}
+	switch {
+	case l.Resume != "":
 		args = append(args, "--resume="+l.Resume)
+	case l.SessionID != "":
+		args = append(args, "--session-id="+l.SessionID)
 	}
 	return args
 }
@@ -241,6 +251,9 @@ type Frame struct {
 	Event json.RawMessage `json:"event"`
 	// Message is the message of a user or assistant line.
 	Message json.RawMessage `json:"message"`
+	// UUID identifies the line, and, for a user or assistant line, its
+	// entry in the transcript.
+	UUID string `json:"uuid"`
 	// ParentToolUseID names the call of a subagent that a line belongs
 	// to, or is empty for the main conversation.
 	ParentToolUseID string `json:"parent_tool_use_id"`
@@ -334,7 +347,6 @@ func StartProcess(ctx context.Context, opts Options, l Launch) (*Process, error)
 	}
 	if err != nil {
 		os.Remove(sys.Name())
-		removeTranscript(l.Transcript)
 		return nil, &agent.RequestError{Err: fmt.Errorf("start %s: %w", cli, err)}
 	}
 	slog.Debug("started claude", "path", cli, "model", l.Model, "resume", l.Resume, "pid", cmd.Process.Pid)
@@ -387,7 +399,6 @@ func (p *Process) read(out io.Reader) {
 	}
 	err := p.cmd.Wait()
 	os.Remove(p.system)
-	removeTranscript(p.Launch.Transcript)
 	p.mu.Lock()
 	if err == nil {
 		err = errors.New("exited")
@@ -448,11 +459,6 @@ func (p *Process) handle(line []byte) {
 		}
 		p.mu.Unlock()
 		return
-	case "system":
-		if f.Subtype == "init" {
-			// The CLI has read the transcript it resumes.
-			removeTranscript(p.Launch.Transcript)
-		}
 	}
 	p.mu.Lock()
 	p.queue = append(p.queue, f)
@@ -744,8 +750,31 @@ func CallResult(r message.ToolResultPart) map[string]any {
 	return map[string]any{"content": content, "isError": r.IsError}
 }
 
+// CloseTimeout is how long a process that Close stops may take to exit
+// before it is killed.
+const CloseTimeout = 3 * time.Second
+
+// Kill stops the process at once.
+func (p *Process) Kill() {
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+	p.cmd.Process.Kill()
+}
+
+// Exited waits for the process to exit, at most for d, and reports whether
+// it has.
+func (p *Process) Exited(d time.Duration) bool {
+	select {
+	case <-p.done:
+		return true
+	case <-time.After(d):
+		return false
+	}
+}
+
 // Close stops the process: it closes its standard input, which ends the
-// CLI, and kills it if it has not exited a moment later.
+// CLI, and kills it if it has not exited after CloseTimeout.
 func (p *Process) Close() {
 	p.mu.Lock()
 	if p.closed {
@@ -756,9 +785,7 @@ func (p *Process) Close() {
 	p.mu.Unlock()
 	p.stdin.Close()
 	go func() {
-		select {
-		case <-p.done:
-		case <-time.After(3 * time.Second):
+		if !p.Exited(CloseTimeout) {
 			p.cmd.Process.Kill()
 		}
 	}()

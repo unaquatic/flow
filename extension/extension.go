@@ -12,7 +12,7 @@
 //     SystemHook, whose sections the system prompt of a new session holds,
 //     ExpandHook, whose text takes the place of a prompt's, and the
 //     hooks the app calls as a session runs, is titled, and moves through
-//     its history.
+//     its history, and CloseHook, which it calls as it closes.
 //   - Terminal UI: the views that show its parts, which terminal/ui.Extension
 //     describes.
 //
@@ -312,6 +312,16 @@ type TitleHook interface {
 	// or "" to leave it to the next hook. ctx ends when the app closes, or
 	// when a later prompt supersedes t.
 	Title(ctx context.Context, t Titling) (string, error)
+}
+
+// CloseHook ends what an extension keeps while the app runs, such as the
+// processes it started and the files they need.
+type CloseHook interface {
+	Extension
+	// Close is called once, as the app closes: after its operations have
+	// ended, so that no other hook runs with it or after it, and before
+	// Host.DB closes. The app waits for it, so it must not take long.
+	Close()
 }
 
 // FileDiff is one file that a move changed. It encodes as the JSON of the
