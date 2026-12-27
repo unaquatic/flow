@@ -1,7 +1,19 @@
 name: Run Checks
 
+# The tests run on Linux alone unless platforms is all, so that pull
+# requests, pushes to main and version tags wait on no macOS or Windows
+# runner, which GitHub at times has none of for long. A run started by hand
+# with platforms all tests a branch on every system flow ships for:
+#
+#   gh workflow run run-checks.yml --ref <branch> -f platforms=all
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "Systems to test on: linux, or all for Linux, macOS and Windows"
+        type: choice
+        options: [linux, all]
+        default: linux
 
   workflow_call:
     inputs:
@@ -9,6 +21,10 @@ on:
         description: "Git ref to check, or empty for the triggering commit"
         type: string
         default: ""
+      platforms:
+        description: "Systems to test on: linux, or all for Linux, macOS and Windows"
+        type: string
+        default: linux
 
 concurrency:
   group: run-checks-${{ inputs.ref || github.ref }}
@@ -19,7 +35,8 @@ permissions:
 
 jobs:
   # Lint checks what reads the same on every system once, on Linux, vetting
-  # the Windows build too.
+  # the Windows and macOS builds too, so that the code of each compiles on
+  # every check, whichever systems the tests run on.
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -42,14 +59,16 @@ jobs:
         run: |
           go vet ./...
           GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
 
-  # Test runs the tests on each system flow ships for.
+  # Test runs the tests on Linux, or on each system flow ships for when
+  # platforms is all.
   test:
     name: Test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(inputs.platforms == 'all' && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
