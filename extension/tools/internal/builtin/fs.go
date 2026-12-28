@@ -79,13 +79,14 @@ func Read() agent.Tool {
 // shows. An offset past the last line is an error.
 func readWindow(content string, offset, limit int, hasLimit bool) (string, error) {
 	lines := splitLines(content)
-	start := max(offset-1, 0)
+	start := max(offset, 1) - 1
 	if start > 0 && start >= len(lines) {
 		return "", fmt.Errorf("offset %d beyond %d lines", offset, len(lines))
 	}
 	end := len(lines)
 	if hasLimit {
-		end = min(start+limit, len(lines))
+		// The model picks limit, so start+limit could overflow.
+		end = start + min(limit, len(lines)-start)
 	}
 	t := TruncateHead(strings.Join(lines[start:end], "\n"), MaxLines, MaxBytes)
 	first := start + 1

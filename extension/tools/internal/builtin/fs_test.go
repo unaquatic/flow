@@ -3,6 +3,7 @@ package builtin
 import (
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -50,8 +51,9 @@ func readFile(t *testing.T, path string) string {
 
 // TestRead checks that read returns a file whole, from a path relative to
 // the working directory too; a window of its lines from offset, at most
-// limit of them, with a notice of the lines it shows; and fails for an
-// offset past the end, a directory, a missing file, and a missing path.
+// limit of them, with a notice of the lines it shows, however far past the
+// end the limit reaches; and fails for an offset past the end, a directory, a
+// missing file, and a missing path.
 func TestRead(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
@@ -66,6 +68,11 @@ func TestRead(t *testing.T) {
 		{name: "window", args: map[string]any{"path": "calc.go", "offset": float64(2), "limit": float64(2)},
 			want: "two\nthree\n\n[showing lines 2-3 of 5]"},
 		{name: "from an offset to the end", args: map[string]any{"path": "calc.go", "offset": float64(4)}, want: "four\nfive"},
+		{name: "limit past the end", args: map[string]any{"path": "calc.go", "offset": float64(4), "limit": float64(9)}, want: "four\nfive"},
+		{name: "largest limit", args: map[string]any{"path": "calc.go", "offset": float64(4), "limit": float64(math.MaxInt64)}, want: "four\nfive"},
+		{name: "largest limit as text", args: map[string]any{"path": "calc.go", "offset": "4", "limit": "9223372036854775807"}, want: "four\nfive"},
+		{name: "lowest offset", args: map[string]any{"path": "calc.go", "offset": "-9223372036854775808", "limit": float64(1)},
+			want: "one\n\n[showing lines 1-1 of 5]"},
 	}
 	for _, tt := range tests {
 		if got, err := run(t, Read(), tt.args); err != nil || got != tt.want {
