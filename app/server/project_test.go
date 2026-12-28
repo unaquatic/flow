@@ -1,8 +1,11 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
@@ -66,5 +69,98 @@ func TestSessionListAll(t *testing.T) {
 
 	if status, got := doError(t, "GET", ts.URL+"/session?all=maybe", nil); status != http.StatusBadRequest || got.Code != app.CodeInvalidRequest {
 		t.Errorf("GET /session?all=maybe = %d %+v, want 400 %s", status, got, app.CodeInvalidRequest)
+	}
+}
+
+// TestOtherProjectSession checks that a session of another project cannot be
+// run, compacted or moved, since each would work in the folder of the
+// server's own project: the request is refused before it stores anything or
+// touches a file. The session can still be read, titled and deleted.
+func TestOtherProjectSession(t *testing.T) {
+	var home string
+	ts, _ := newTestServerWith(t, func(cfg *config.Config) {
+		home = cfg.HomeDir
+		cfg.Extensions = map[string]json.RawMessage{} // Snapshots are on, as undo needs them.
+	})
+	own, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(own, "own.txt"), "own")
+
+	// The other project's session holds a turn that changed other.txt, with
+	// the snapshots of its folder that a move resets the workspace to.
+	other := t.TempDir()
+	t.Chdir(other)
+	b, err := app.New(t.Context(), config.NewService(home), app.Options{Extensions: []extension.Load{protocol.Load, snapshot.Load}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap, ok := extension.Find[*snapshot.Extension](b.Extensions())
+	if !ok {
+		t.Fatal("the other project's app has no snapshot extension")
+	}
+	track := func(content string) snapshot.SnapshotPart {
+		writeFile(t, filepath.Join(other, "other.txt"), content)
+		tree, err := snap.Service.Track(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snapshot.SnapshotPart{Tree: tree}
+	}
+	prompt, reply := promptMsg("u1", "there"), replyMsg("a1", "done")
+	prompt.Parts = append(prompt.Parts, track("before"))
+	reply.Parts = append(reply.Parts, track("after"))
+	appendMessages(t, b, "ses_other", prompt, reply)
+	b.Close()
+	t.Chdir(own)
+
+	base := ts.URL + "/session/ses_other"
+	for _, tt := range []struct {
+		path string
+		body any
+	}{
+		{"/undo", nil},
+		{"/redo", nil},
+		{"/checkout", CheckoutRequest{MessageID: "u1"}},
+		{"/navigate", NavigateRequest{MessageID: "u1"}},
+		{"/branch", BranchSwitchRequest{MessageID: "u1"}},
+		{"/compact", nil},
+		{"/message", SendRequest{Text: "hi"}},
+		{"/message", SendRequest{Text: "hi", Stream: true}},
+		{"/continue", nil},
+		{"/continue", ContinueRequest{Stream: true}},
+	} {
+		if status, got := doError(t, "POST", base+tt.path, tt.body); status != http.StatusConflict || got.Code != app.CodeOtherProject {
+			t.Errorf("POST %s %+v = %d %+v, want 409 %s", tt.path, tt.body, status, got, app.CodeOtherProject)
+		}
+	}
+	if data, err := os.ReadFile(filepath.Join(own, "own.txt")); err != nil || string(data) != "own" {
+		t.Errorf("own.txt = %q, %v; want it as it was", data, err)
+	}
+	if _, err := os.Stat(filepath.Join(own, "other.txt")); !os.IsNotExist(err) {
+		t.Errorf("other.txt is in the server's folder: %v", err)
+	}
+
+	var msgs []json.RawMessage
+	if status := doJSON(t, "GET", base+"/message", nil, &msgs); status != http.StatusOK || len(msgs) != 2 {
+		t.Errorf("GET /message = %d with %d messages, want the 2 stored", status, len(msgs))
+	}
+	if status := doJSON(t, "PATCH", base, SessionUpdateRequest{Title: new("there")}, nil); status != http.StatusOK {
+		t.Errorf("PATCH = %d, want 200", status)
+	}
+	if status := doJSON(t, "DELETE", base+"/message/a1", nil, nil); status != http.StatusNoContent {
+		t.Errorf("DELETE /message/a1 = %d, want 204", status)
+	}
+	if status := doJSON(t, "DELETE", base, nil, nil); status != http.StatusNoContent {
+		t.Errorf("DELETE = %d, want 204", status)
+	}
+}
+
+// writeFile writes content to the file at path.
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }

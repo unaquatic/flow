@@ -33,6 +33,9 @@ const (
 	// CodeSessionLocked reports that another process is changing the
 	// session, as ErrSessionBusy does.
 	CodeSessionLocked ErrorCode = "session_locked"
+	// CodeOtherProject reports that the session belongs to another project
+	// than the one the app works in, as ErrOtherProject does.
+	CodeOtherProject ErrorCode = "other_project"
 	// CodeClosed reports that the app is closed, as ErrClosed does.
 	CodeClosed ErrorCode = "app_closed"
 	// CodeNothingToUndo reports that the session has no prompt to undo.
@@ -164,6 +167,7 @@ var errorCodes = []struct {
 	{session.ErrMessageNotFound, CodeMessageNotFound},
 	{ErrBusy, CodeSessionBusy},
 	{ErrSessionBusy, CodeSessionLocked},
+	{ErrOtherProject, CodeOtherProject},
 	{ErrClosed, CodeClosed},
 	{ErrNothingToUndo, CodeNothingToUndo},
 	{ErrNothingToRedo, CodeNothingToRedo},

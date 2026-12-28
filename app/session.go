@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -24,6 +25,12 @@ var (
 	// than ASCII letters, digits, '-' and '_'. Such an ID cannot name the
 	// session's lock file, so the session cannot be changed.
 	ErrInvalidSessionID = errors.New("invalid session ID")
+
+	// ErrOtherProject reports a run, a compaction or a history move of a
+	// session that belongs to another project than the app's. Its tools
+	// and its snapshots are those of that project's folder, while the app
+	// would work in its own.
+	ErrOtherProject = errors.New("session belongs to another project")
 )
 
 // sessionLockWait is how long lockSession waits for a busy session lock. It
@@ -77,6 +84,25 @@ func (s Session) SetTitle(title string) (*session.Session, error) {
 	}
 	s.publish(s.sessionUpdated(sess))
 	return sess, nil
+}
+
+// checkProject reports [ErrOtherProject], naming the folder of the project
+// the session belongs to, when that is not the app's project. A session that
+// is not stored belongs to none yet: its first message stores it in the
+// app's.
+func (s Session) checkProject() error {
+	ours, err := s.app.sessions.Stored(s.ctx, s.id)
+	if ours || err != nil {
+		return err
+	}
+	sess, err := s.app.sessions.Session(s.ctx, s.id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %s", ErrOtherProject, sess.Worktree)
 }
 
 // publishStored publishes the session as it is stored now, as

@@ -164,6 +164,7 @@ var codeStatus = map[app.ErrorCode]int{
 	app.CodeMessageNotFound:   http.StatusNotFound,
 	app.CodeSessionBusy:       http.StatusConflict,
 	app.CodeSessionLocked:     http.StatusConflict,
+	app.CodeOtherProject:      http.StatusConflict,
 	app.CodeClosed:            http.StatusConflict,
 	app.CodeNothingToUndo:     http.StatusConflict,
 	app.CodeNothingToRedo:     http.StatusConflict,
