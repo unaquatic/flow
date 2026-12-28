@@ -11,6 +11,7 @@ import (
 	"github.com/unaquatic/flow/extension/snapshot"
 	snapshotui "github.com/unaquatic/flow/extension/snapshot/ui"
 	"github.com/unaquatic/flow/terminal/ui"
+	"github.com/unaquatic/fluid/buffer"
 	"github.com/unaquatic/fluid/input"
 	"github.com/unaquatic/fluid/layout"
 	"github.com/unaquatic/fluid/widget"
@@ -321,6 +322,34 @@ func TestPromptPinsWithoutItsSnapshot(t *testing.T) {
 	}
 	if got := second.TailRow.StickyOffsetY(); got != 0 {
 		t.Errorf("snapshot of the second prompt is offset by %d, want it to scroll", got)
+	}
+}
+
+// TestSnapshotTakenLeavesTheTranscriptAlone checks that typing repaints the
+// input alone once the snapshot of a prompt above it is taken, which leaves the
+// row under the prompt without a height.
+func TestSnapshotTakenLeavesTheTranscriptAlone(t *testing.T) {
+	u := ui.NewBuiltTestUI(t, snapshotViews())
+	buf := buffer.New(60, 100)
+	prompt := ui.UserText("u1", "Run the tests")
+	text := prompt.Parts[0]
+	prompt.Parts = []message.ContentPart{text, snapshot.SnapshotPart{ID: "u1-step", Pending: true}}
+	u.AddMessage(prompt)
+	u.AddMessage(ui.AgentText("a1", "Every test passes."))
+	ui.DrawChanges(u, buf)
+	row := u.Bubble("u1").TailRow
+	if row.Height() == 0 {
+		t.Fatal("the row under the prompt does not show the snapshot being taken")
+	}
+
+	prompt.Parts = []message.ContentPart{text, snapshot.SnapshotPart{ID: "u1-step", Tree: ui.ToolTurnTree}}
+	u.UpdateMessage(prompt)
+	ui.DrawChanges(u, buf)
+
+	u.SetInputText("x")
+	reply := u.Bubble("a1").SegmentFor("a1").Box.Rect()
+	if got := ui.DrawChanges(u, buf); got.IsEmpty() || got.Y < reply.Bottom() {
+		t.Errorf("typing repainted %+v, want the input alone, under the reply at %+v", got, reply)
 	}
 }
 

@@ -775,6 +775,12 @@ func TestTranscriptFrames(t *testing.T) {
 			msg.Live = []message.PartID{"a1-text"}
 			ui.AddMessage(msg)
 		}},
+		// A reply whose text is blank takes no rows between those around it.
+		{name: "agent_blank_text", h: 8, add: func(ui *UI) {
+			ui.AddMessage(userText("u1", "Run the tests"))
+			ui.AddMessage(agentText("a1", "\n\n"))
+			ui.AddMessage(userText("u2", "Run them again"))
+		}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

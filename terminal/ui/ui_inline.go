@@ -90,7 +90,6 @@ func (ui *UI) SetInlineMode(e EventInlineModeSet) {
 		ui.RebuildTranscript()
 	} else {
 		for _, row := range rows {
-			row.SetGone(false)
 			ui.AddTranscriptRow(row)
 		}
 		for cm := range maps.Values(ui.messageWidgets) {

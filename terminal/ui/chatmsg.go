@@ -591,9 +591,7 @@ func (cm *ChatMessageBox) SyncRows() {
 	for _, seg := range cm.segments {
 		rows := seg.Flow()
 		show := !collapses || len(rows) > 0
-		if seg.Box.Visible() != show {
-			seg.Box.SetGone(!show)
-		}
+		SetShown(seg.Box, show)
 		if !show {
 			continue
 		}
@@ -620,8 +618,8 @@ func (cm *ChatMessageBox) SyncRows() {
 			}
 			SetEdge(seg.Box, &seg.Box.LayoutNode().MarginBottom, blank)
 		}
-	} else if collapses && cm.Box != nil && cm.Box.Visible() != (shown > 0) {
-		cm.Box.SetGone(shown == 0)
+	} else if collapses && cm.Box != nil {
+		SetShown(cm.Box, shown > 0)
 	}
 	cm.SyncTail()
 }
@@ -856,6 +854,17 @@ func SetEdge(r render.Renderable, edge *layout.Scalar, n int) {
 		*edge = rows
 		r.LayoutNode().MarkDirty()
 		r.RequestRender()
+	}
+}
+
+// SetShown shows r, or takes it out of the layout, as show says, and lays it
+// out again when that changes it.
+func SetShown(r interface {
+	Visible() bool
+	SetGone(gone bool)
+}, show bool) {
+	if r.Visible() != show {
+		r.SetGone(!show)
 	}
 }
 
@@ -1140,7 +1149,7 @@ func PendingTop(sm *widget.StreamMarkdown) int {
 func (cm *ChatMessageBox) UpsertContentPart(seg *MessageSegment, id string, part message.ContentPart) {
 	if view, ok := seg.Parts[id]; ok && id != "" {
 		if sm, ok := view.(*widget.StreamMarkdown); ok {
-			sm.SetContent(cm.ContentText(part))
+			cm.SetText(sm, part)
 			return
 		}
 		UpdateContentPart(view, part)
@@ -1219,7 +1228,7 @@ func (cm *ChatMessageBox) NewContentPart(part message.ContentPart) render.Render
 		sm.LayoutNode().PaddingTop = layout.Points(proseBlockPaddingY)
 		sm.LayoutNode().PaddingBottom = layout.Points(proseBlockPaddingY)
 	}
-	sm.SetContent(cm.ContentText(part))
+	cm.SetText(sm, part)
 	if cm.role == message.RoleAgent {
 		// A reply's text starts with the marker, as its tool calls do. Its
 		// first block paints its first row, so it draws the marker after it.
@@ -1228,6 +1237,15 @@ func (cm *ChatMessageBox) NewContentPart(part message.ContentPart) render.Render
 		}
 	}
 	return sm
+}
+
+// SetText shows part in sm, as ContentText gives it. A reply's text takes no
+// rows while it is blank, as a model may send a line break alone before a tool
+// call.
+func (cm *ChatMessageBox) SetText(sm *widget.StreamMarkdown, part message.ContentPart) {
+	text := cm.ContentText(part)
+	sm.SetContent(text)
+	SetShown(sm, cm.role != message.RoleAgent || strings.TrimSpace(text) != "")
 }
 
 // ContentText returns part as Markdown, as the bubble's extensions show it as

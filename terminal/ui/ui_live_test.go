@@ -342,6 +342,41 @@ func TestSetInlineModeHoldsLiveParts(t *testing.T) {
 	}
 }
 
+// TestSetInlineModeKeepsRowsGone checks that switching modes does not bring back
+// the row of a reply that shows nothing.
+func TestSetInlineModeKeepsRowsGone(t *testing.T) {
+	ui := newBuiltTestUI(t, true)
+	ui.AddMessage(agentText("a1", "\n\n"))
+	row := ui.messageWidgets["a1"].SegmentFor("a1").Box
+	if !row.Gone() {
+		t.Fatal("a blank reply shows a row")
+	}
+
+	for _, inline := range []bool{false, true} {
+		ui.SetInlineMode(EventInlineModeSet{Inline: inline})
+		if !row.Gone() {
+			t.Errorf("inline %v: the switch brought the row back", inline)
+		}
+	}
+}
+
+// TestBlankReplyTakesNoRows checks that a reply shows only once its text is
+// more than blank.
+func TestBlankReplyTakesNoRows(t *testing.T) {
+	ui := newBuiltTestUI(t, true)
+	startReply(ui)
+	for _, tt := range []struct {
+		text  string
+		shown bool
+	}{{text: "\n\n"}, {text: "\n\nDone.", shown: true}} {
+		applyEvents(ui, partEvent("end", message.TextPart{ID: "a1-text", Text: tt.text}))
+		row := ui.messageWidgets[liveReply].SegmentFor(liveReply).Box
+		if got := row.Visible(); got != tt.shown {
+			t.Errorf("text %q: row shown = %v, want %v", tt.text, got, tt.shown)
+		}
+	}
+}
+
 // TestLiveTextIsLastPart checks that, inline, text that streams holds back
 // its last block until a part after it starts, which ends the text.
 func TestLiveTextIsLastPart(t *testing.T) {
