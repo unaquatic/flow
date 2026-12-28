@@ -557,3 +557,54 @@ func TestForkMessagesOf(t *testing.T) {
 		t.Errorf("additions after deleting their message = %v, %v; want none", ids(added), err)
 	}
 }
+
+// TestLatestFork checks that the newest fork of a type below a point is read,
+// at the start of the session too, and only when it was stored after the
+// message it is asked to follow.
+func TestLatestFork(t *testing.T) {
+	ctx := t.Context()
+	store := newTestStore(t)
+	const id = "ses_latest"
+	fork := func(parent, msg message.ID, typ message.Type) {
+		t.Helper()
+		c := message.Content{ID: msg, Role: message.RoleUser, Type: typ, Parts: []message.ContentPart{message.TextPart{Text: string(msg)}, message.TextPart{Text: "more"}}}
+		if err := store.AppendFork(ctx, id, parent, &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendAt(t, store, id, "", "msg_1")
+	fork("msg_1", "msg_old", message.TypeWorkspace)
+	fork("msg_1", "msg_new", message.TypeWorkspace)
+	fork("msg_1", "msg_added", message.TypeAddition)
+	fork("", "msg_root", message.TypeWorkspace)
+	appendAt(t, store, id, "msg_1", "msg_2")
+	fork("msg_2", "msg_other", message.TypeWorkspace)
+
+	for _, tt := range []struct {
+		name          string
+		parent, after message.ID
+		want          message.ID
+	}{
+		{"newest", "msg_1", "", "msg_new"},
+		{"after an older one", "msg_1", "msg_old", "msg_new"},
+		{"stored before", "msg_1", "msg_2", ""},
+		{"after a message not stored", "msg_1", "msg_missing", "msg_new"},
+		{"root", "", "", "msg_root"},
+		{"root, stored after the first message", "", "msg_1", "msg_root"},
+		{"none", "msg_missing", "", ""},
+	} {
+		got, err := store.LatestFork(ctx, id, tt.parent, message.TypeWorkspace, tt.after)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		switch {
+		case got == nil && tt.want != "":
+			t.Errorf("%s: none, want %s", tt.name, tt.want)
+		case got != nil && (got.ID != tt.want || len(got.Parts) != 2):
+			t.Errorf("%s: %+v, want %q with its 2 parts", tt.name, got, tt.want)
+		}
+	}
+	if got, err := store.LatestFork(ctx, "ses_missing", "msg_1", message.TypeWorkspace, ""); got != nil || err != nil {
+		t.Errorf("fork of a session not stored = %+v, %v; want none", got, err)
+	}
+}

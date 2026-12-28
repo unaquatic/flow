@@ -202,6 +202,12 @@ const (
 	// transformed text: a fork of one message below the answer, whose part
 	// the transcript shows after the answer's own.
 	TypeAddition Type = "addition"
+	// TypeWorkspace marks a message that holds the workspace as the session
+	// left a point of its conversation, when it had changed since the
+	// messages there recorded it, as by the user's own edits: a fork of one
+	// message, of the user's, below the message the point follows, so that
+	// a move back to the point brings the changes back.
+	TypeWorkspace Type = "workspace"
 )
 
 // IsChat reports whether t is TypeChat, as the zero Type is.

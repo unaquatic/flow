@@ -88,6 +88,20 @@ FROM messages m
 WHERE m.session_id = ? AND m.parent_id IS ? AND m.type = ?
 ORDER BY m.seq, mp.seq`
 
+// latestForkSQL selects the newest child of one message of one type with
+// its parts, among those stored after another message of the session, or
+// among all when it holds no such message.
+const latestForkSQL = `
+SELECT ` + messageColumns + `, ` + partColumns + `
+FROM messages m
+` + partsJoinSQL + `
+WHERE m.seq = (
+	SELECT MAX(c.seq) FROM messages c
+	WHERE c.session_id = ? AND c.parent_id IS ? AND c.type = ?
+	AND c.seq > IFNULL((SELECT a.seq FROM messages a WHERE a.session_id = ? AND a.id = ?), 0)
+)
+ORDER BY mp.seq`
+
 // subtreeSQL collects a message and every message descending from it, with
 // each one's type. The messages below a fork are of its type too.
 const subtreeSQL = `
@@ -252,6 +266,21 @@ func (s *Store) ForkChildren(ctx context.Context, sessionID message.SessionID, p
 		return nil, err
 	}
 	return scanMessages(rows)
+}
+
+// LatestFork returns the newest of the children of parent that ForkChildren
+// returns for t, or nil when there is none. With after set, it leaves out
+// those stored before message after.
+func (s *Store) LatestFork(ctx context.Context, sessionID message.SessionID, parent message.ID, t message.Type, after message.ID) (*message.Content, error) {
+	rows, err := s.db.QueryContext(ctx, latestForkSQL, sessionID, nullableID(parent), string(t), sessionID, string(after))
+	if err != nil {
+		return nil, err
+	}
+	msgs, err := scanMessages(rows)
+	if err != nil || len(msgs) == 0 {
+		return nil, err
+	}
+	return &msgs[0], nil
 }
 
 // Leaf returns the newest leaf below from, or [ErrMessageNotFound] when the
