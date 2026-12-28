@@ -306,7 +306,7 @@ func Run(ctx context.Context, a *app.App, opts Options) (Result, error) {
 		InlineTrimBlanks: true,
 		EnableAutoFocus:  true,
 		HandleCtrlC:      true,
-		DebugLog:         "logs/fluid.log",
+		DebugLog:         a.RendererLog(conf.LogLevel),
 		// The Kitty keyboard protocol tells Shift+Enter, which breaks the
 		// input's line, apart from Enter, which sends it. A terminal without
 		// it ignores the request.

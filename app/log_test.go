@@ -36,3 +36,24 @@ func TestSend_WritesTheSessionLog(t *testing.T) {
 		}
 	}
 }
+
+// TestRendererLog checks that the renderer's diagnostics go to the data
+// directory, never to the folder flow runs in, and only at level debug.
+func TestRendererLog(t *testing.T) {
+	a, _ := newActorTestApp(t, "")
+	a.config.Dir = t.TempDir()
+	for _, tt := range []struct {
+		level config.LogLevel
+		want  string
+	}{
+		{config.LogDebug, filepath.Join(a.config.Dir, "logs", "fluid.log")},
+		{config.LogInfo, ""},
+		{config.LogWarn, ""},
+		{config.LogError, ""},
+		{"", ""},
+	} {
+		if got := a.RendererLog(tt.level); got != tt.want {
+			t.Errorf("RendererLog(%q) = %q, want %q", tt.level, got, tt.want)
+		}
+	}
+}

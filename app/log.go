@@ -33,3 +33,13 @@ func InitLogging(dir string, logLevel config.LogLevel) (closeLog func()) {
 func (a *App) CaptureStderr() (restore func()) {
 	return logging.CaptureStderr(logFile(a.config.Dir))
 }
+
+// RendererLog returns the path of the log of the terminal renderer's
+// diagnostics, logs/fluid.log in the data directory, beside the application
+// log, or "", which keeps none, unless level is [config.LogDebug].
+func (a *App) RendererLog(level config.LogLevel) string {
+	if level != config.LogDebug {
+		return ""
+	}
+	return filepath.Join(filepath.Dir(logFile(a.config.Dir)), "fluid.log")
+}
