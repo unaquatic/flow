@@ -25,8 +25,9 @@ import (
 	"github.com/unaquatic/flow/product"
 )
 
-// A flow that the install script installed from its GitHub release, apart
-// from npm and pnpm, which checks for and installs its updates there too.
+// A flow that the install script installed from the mirror of the releases,
+// or else its GitHub release, apart from npm and pnpm, which checks for and
+// installs its updates there too.
 const (
 	// Repository is the GitHub repository that flow is released from.
 	Repository = "unaquatic/flow"
@@ -38,9 +39,9 @@ const (
 	// DefaultMirror is the mirror of the releases, which flow's Release
 	// Mirror workflow uploads each one to: latest, the latest release as
 	// JSON, {"tag": "v1.2.3", ...}, and for each release
-	// vX.Y.Z/flow-OS-ARCH.tar.gz and vX.Y.Z/SHA256SUMS of them. New checks its latest for updates; an
-	// Updater downloads from it only when its Mirror names it, as none does
-	// by default.
+	// vX.Y.Z/flow-OS-ARCH.tar.gz and vX.Y.Z/SHA256SUMS of them. The Updater
+	// that New returns checks its latest for updates, and downloads them
+	// from it first.
 	DefaultMirror = "https://aquatic.dev/flow/releases"
 
 	// InstallCommand runs the install script, which installs the latest
@@ -109,17 +110,19 @@ type githubRelease struct {
 	} `json:"assets"`
 }
 
-// unavailable marks an error as GitHub not answering, as a failed request, a
-// status other than 200 OK and 404, or a download cut off, does, rather than
-// answering with something wrong, so that the mirror is tried instead. A
-// release that GitHub says is not there, or a download that does not match
-// its digest, is not unavailable: the mirror would not do better.
+// unavailable marks an error as the mirror or GitHub not answering, as a
+// failed request, a status other than 200 OK, or a download cut off, does,
+// rather than answering with something wrong, so that the other is tried
+// instead. A release that GitHub says is not there, with 404, or a download
+// that does not match its digest, is not unavailable: the other would not
+// do better. A release that the mirror has no SHA256SUMS of is, as the
+// mirror may not hold it yet.
 type unavailable struct{ error }
 
 func (e unavailable) Unwrap() error { return e.error }
 
-// isUnavailable reports whether err is GitHub not answering, as unavailable
-// marks it.
+// isUnavailable reports whether err is the mirror or GitHub not answering,
+// as unavailable marks it.
 func isUnavailable(err error) bool {
 	_, ok := errors.AsType[unavailable](err)
 	return ok
@@ -168,12 +171,12 @@ func (u *Updater) latestRelease(ctx context.Context) (string, error) {
 }
 
 // Replace replaces the executable with the flow binary of release version
-// of the platform: its release asset on GitHub, checked against the SHA-256
-// digest that GitHub reports for it, or, when GitHub does not answer and
-// u.Mirror names a mirror, the asset of the mirror, checked against the
-// mirror's SHA256SUMS. It
-// downloads the asset to the system's temporary folder, writes the binary beside the executable, named as
-// newBinaryPattern, and renames it over it, so that the executable is the
+// of the platform: the asset of the mirror that u.Mirror names, checked
+// against the mirror's SHA256SUMS, or, when the mirror does not answer or
+// u.Mirror is empty, its release asset on GitHub, checked against the
+// SHA-256 digest that GitHub reports for it. It downloads the asset to the
+// system's temporary folder, writes the binary beside the executable, named
+// as newBinaryPattern, and renames it over it, so that the executable is the
 // old binary or the new one, never part of either. It first removes the new
 // binaries that a replace which flow exited during left, which the install
 // lock, held around every replace, keeps from being in use.
@@ -181,12 +184,15 @@ func (u *Updater) Replace(ctx context.Context, version string) error {
 	ctx, cancel := context.WithTimeout(ctx, DownloadTimeout)
 	defer cancel()
 	removeLeftovers(filepath.Dir(u.Executable))
-	err := u.replaceFromGitHub(ctx, version)
-	if !isUnavailable(err) || u.Mirror == "" {
-		return err
+	if u.Mirror == "" {
+		return u.replaceFromGitHub(ctx, version)
 	}
-	if mirrorErr := u.replaceFromMirror(ctx, version); mirrorErr != nil {
-		return fmt.Errorf("%w; mirror: %w", err, mirrorErr)
+	mirrorErr := u.replaceFromMirror(ctx, version)
+	if !isUnavailable(mirrorErr) {
+		return mirrorErr
+	}
+	if err := u.replaceFromGitHub(ctx, version); err != nil {
+		return fmt.Errorf("mirror: %w; %w", mirrorErr, err)
 	}
 	return nil
 }
@@ -220,7 +226,7 @@ func (u *Updater) replaceFromMirror(ctx context.Context, version string) error {
 	tag, asset := Canonical(version), ReleaseAsset()
 	sums, err := u.mirrorText(ctx, tag+"/SHA256SUMS")
 	if err != nil {
-		return err
+		return unavailable{err}
 	}
 	for line := range strings.Lines(sums) {
 		hexSum, name, ok := strings.Cut(strings.TrimSpace(line), "  ")

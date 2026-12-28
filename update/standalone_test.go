@@ -294,43 +294,56 @@ func down(t *testing.T) *httptest.Server {
 	return srv
 }
 
-// TestReplaceMirror checks that the mirror stands in for GitHub only when
-// GitHub does not answer, and that its download is checked against its
-// SHA256SUMS.
+// missing answers every request with 404 Not Found, as the mirror does for
+// a release that it does not hold.
+func missing(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// TestReplaceMirror checks that Replace downloads from the mirror first,
+// checked against its SHA256SUMS, and from GitHub only when the mirror does
+// not answer or does not hold the release, never after a download from the
+// mirror that does not match its sum.
 func TestReplaceMirror(t *testing.T) {
-	u := standalone(t, down(t))
-	u.Mirror = mirror(t, false).URL
-	if err := u.Replace(t.Context(), "v1.2.3"); err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name           string
+		mirror, github *httptest.Server
+		// want is the binary that Replace leaves, and wantErr what its
+		// error holds, when it fails.
+		want, wantErr string
+	}{
+		{name: "both up", mirror: mirror(t, false), github: releases(t, false), want: "mirror"},
+		{name: "mirror down", mirror: down(t), github: releases(t, false), want: "github"},
+		{name: "mirror without the release", mirror: missing(t), github: releases(t, false), want: "github"},
+		{name: "mirror tampered", mirror: mirror(t, true), github: releases(t, false), want: "old", wantErr: "digest mismatch"},
+		{name: "mirror down and GitHub tampered", mirror: down(t), github: releases(t, true), want: "old", wantErr: "; digest mismatch"},
+		{name: "both down", mirror: down(t), github: down(t), want: "old", wantErr: "mirror: download: "},
 	}
-	if got := binary(t, u); got != "mirror" {
-		t.Errorf("binary with GitHub down = %q, want the mirror's", got)
-	}
-
-	// A download from GitHub that does not match its digest is no outage.
-	u = standalone(t, releases(t, true))
-	u.Mirror = mirror(t, false).URL
-	if err := u.Replace(t.Context(), "v1.2.3"); err == nil || !strings.Contains(err.Error(), "digest mismatch") {
-		t.Errorf("Replace with a tampered GitHub asset = %v, want a digest mismatch", err)
-	}
-	if got := binary(t, u); got != "old" {
-		t.Errorf("binary = %q, want it left as it was", got)
-	}
-
-	u = standalone(t, down(t))
-	u.Mirror = mirror(t, true).URL
-	if err := u.Replace(t.Context(), "v1.2.3"); err == nil || !strings.Contains(err.Error(), "; mirror: digest mismatch") {
-		t.Errorf("Replace with GitHub down and a tampered mirror = %v, want both failures", err)
-	}
-	if got := binary(t, u); got != "old" {
-		t.Errorf("binary = %q, want it left as it was", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			u := standalone(t, tt.github)
+			u.Mirror = tt.mirror.URL
+			err := u.Replace(t.Context(), "v1.2.3")
+			switch {
+			case tt.wantErr == "" && err != nil:
+				t.Errorf("Replace = %v, want success", err)
+			case tt.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tt.wantErr)):
+				t.Errorf("Replace = %v, want an error holding %q", err, tt.wantErr)
+			}
+			if got := binary(t, u); got != tt.want {
+				t.Errorf("binary = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 
-// TestNoMirrorByDefault checks that an Updater whose Mirror names none fails
-// while GitHub does not answer, as no mirror is tried by default, and leaves
-// the executable as it was.
-func TestNoMirrorByDefault(t *testing.T) {
+// TestNoMirror checks that an Updater whose Mirror is empty fails while
+// GitHub does not answer, with GitHub's failure alone, and leaves the
+// executable as it was.
+func TestNoMirror(t *testing.T) {
 	u := standalone(t, down(t))
 	if _, err := u.Latest(t.Context()); err == nil || strings.Contains(err.Error(), "mirror") {
 		t.Errorf("Latest with GitHub down and no mirror = %v, want GitHub's failure alone", err)
