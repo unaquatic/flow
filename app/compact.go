@@ -239,7 +239,7 @@ func Compactable(msgs []message.Content, kept []string) int {
 //
 // It stores nothing, and reports ErrNothingToCompact, when it would remove
 // no call, and the errors of an undo, such as ErrBusy, when it cannot hold
-// the session.
+// the session, or ErrOtherProject.
 func (s Session) Compact() (int, error) {
 	var removed int
 	_, err := s.change(func() (MoveResult, error) {

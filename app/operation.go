@@ -167,8 +167,10 @@ func (s Session) Busy() bool {
 // Nothing is stored, and the error is ErrBusy, when the session has another
 // operation in progress, ErrSessionBusy when another process is changing it,
 // ErrInvalidSessionID for an ID that cannot name its lock file, ErrClosed
-// once the app is closed, or else ErrModelFormat, or an error wrapping
-// agent.ErrProviderNotRegistered, when input's model cannot answer.
+// once the app is closed, ErrOtherProject when the session belongs to
+// another project, whose folder the run's tools would not work in, or else
+// ErrModelFormat, or an error wrapping agent.ErrProviderNotRegistered, when
+// input's model cannot answer.
 func (s Session) Send(input SendInput) error {
 	return s.start(s.modelCheck(input.Model), func(s Session, ctx context.Context) error { return s.processSend(ctx, input) })
 }
@@ -243,7 +245,7 @@ func (s Session) start(check func() error, work func(Session, context.Context) e
 	if err != nil {
 		return err
 	}
-	if err := runCheck(check); err != nil {
+	if err := s.checkRun(check); err != nil {
 		release()
 		return err
 	}
@@ -251,8 +253,13 @@ func (s Session) start(check func() error, work func(Session, context.Context) e
 	return nil
 }
 
-// runCheck returns the error of check, or nil when check is nil.
-func runCheck(check func() error) error {
+// checkRun reports why a run cannot start on the session, which the caller
+// holds: ErrOtherProject when it belongs to another project, or else the
+// error of check, if not nil.
+func (s Session) checkRun(check func() error) error {
+	if err := s.checkProject(); err != nil {
+		return err
+	}
 	if check == nil {
 		return nil
 	}
@@ -282,7 +289,7 @@ func (s Session) stream(check func() error, work func(Session, context.Context) 
 			yield(nil, err)
 			return
 		}
-		if err := runCheck(check); err != nil {
+		if err := s.checkRun(check); err != nil {
 			release()
 			yield(nil, err)
 			return
@@ -377,21 +384,35 @@ func (s Session) Checkout(messageID message.ID) (MoveResult, error) {
 }
 
 // DeleteMessage removes messageID and every message below it from the
-// session.
+// session. It leaves the workspace as it is, so the session may belong to
+// another project.
 func (s Session) DeleteMessage(messageID message.ID) error {
-	_, err := s.change(func() (MoveResult, error) {
+	_, err := s.edit(func() (MoveResult, error) {
 		return MoveResult{}, s.app.sessions.DeleteMessage(s.ctx, s.id, messageID)
 	})
 	return err
 }
 
-// change runs op, an operation that changes the session, while holding the
+// change runs op, an operation that changes the session and moves or
+// records the workspace with it, as edit does. op does not run either, and
+// the error is ErrOtherProject, when the session belongs to another project,
+// since the workspace is that of the app's own.
+func (s Session) change(op func() (MoveResult, error)) (MoveResult, error) {
+	return s.edit(func() (MoveResult, error) {
+		if err := s.checkProject(); err != nil {
+			return MoveResult{}, err
+		}
+		return op()
+	})
+}
+
+// edit runs op, an operation that changes the session, while holding the
 // session, and republishes the transcript when op succeeds. op runs in the
 // session's context rather than the one hold returns, so Stop cannot end it
 // halfway. op does not run, and the error is ErrBusy, when the session has
 // another operation in progress, ErrSessionBusy when another process is
 // changing it, or ErrClosed once the app is closed.
-func (s Session) change(op func() (MoveResult, error)) (MoveResult, error) {
+func (s Session) edit(op func() (MoveResult, error)) (MoveResult, error) {
 	_, release, err := s.app.hold(s.ctx, s.id)
 	if err != nil {
 		return MoveResult{}, err
