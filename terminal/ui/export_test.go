@@ -117,6 +117,17 @@ func NewInputTestUI(t *testing.T, exts ...Extension) *UI {
 	return ui
 }
 
+// NewBuiltTestUI returns an inline UI with every widget of the screen in place,
+// as newBuiltTestUI does, that shows the widgets of exts after those of
+// BuiltinExtensions.
+func NewBuiltTestUI(t *testing.T, exts ...Extension) *UI {
+	t.Helper()
+	ui := newBuiltTestUI(t, true)
+	ui.extensions = append(ui.extensions, exts...)
+	ui.service.Commands = CommandsWith(ui.extensions)
+	return ui
+}
+
 // AssertTranscriptFrames draws the transcript of ui w cells wide and h rows
 // tall, and checks it against the golden frames name, as
 // TestTranscriptFrames does.
@@ -201,3 +212,19 @@ var (
 	ToolTurnBase   = toolTurnBase
 	ToolTurnTree   = toolTurnTree
 )
+
+// DrawChanges lays out ui and draws what changed since the last frame into
+// buf, as the inline renderer does, and returns the region it drew.
+func DrawChanges(ui *UI, buf *buffer.Buffer) buffer.Rect {
+	root := ui.renderer.Root()
+	if root.Width() != buf.Width() || root.Height() != buf.Height() {
+		root.Resize(buf.Width(), buf.Height())
+	}
+	root.PrepareLayout(0)
+	root.SyncPositions(0)
+	damage := root.TakeDamage()
+	if !damage.IsEmpty() {
+		root.Draw(buf, 0, damage)
+	}
+	return damage
+}
