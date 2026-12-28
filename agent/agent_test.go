@@ -621,6 +621,92 @@ func TestAgent_StoppedTurnRecordsItsStep(t *testing.T) {
 	}
 }
 
+// TestAgent_StopKeepsLaterCallsFromRunning checks that once a run is stopped,
+// no other tool call of the turn starts: those not started yet end
+// interrupted, with their input, and the run ends as stopped, also when the
+// stop comes before the first call.
+func TestAgent_StopKeepsLaterCallsFromRunning(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		// stopAt is the call that the run is stopped during, or "" to stop
+		// it as the response ends.
+		stopAt string
+		ran    []string
+	}{
+		{name: "during the first call", stopAt: "call_1", ran: []string{"call_1"}},
+		{name: "during the second call", stopAt: "call_2", ran: []string{"call_1", "call_2"}},
+		{name: "before the first call", ran: nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var ran []string
+			ids := []string{"call_1", "call_2", "call_3"}
+			ag := &agent.Agent{
+				Providers: agenttest.NewProviders(t, &agenttest.Gateway{StreamFunc: func() (agent.StreamResponse, error) {
+					return func(yield func(agent.StreamPart, error) bool) {
+						for _, id := range ids {
+							yield(agent.ToolUseStart{ID: id, Name: "change"}, nil)
+							yield(agent.ToolUseEnd{ID: id, Input: json.RawMessage(`{"id":"` + id + `"}`)}, nil)
+						}
+						yield(agent.Stop{Reason: agent.StopToolUse}, nil)
+						if tt.stopAt == "" {
+							cancel()
+						}
+					}, nil
+				}}, "test"),
+				Tools: newTools(agent.Tool{
+					Name: "change",
+					// Like the write tool, it does not look at its context.
+					Execute: func(_ context.Context, args map[string]any) (agent.ToolOutput, error) {
+						id := args["id"].(string)
+						ran = append(ran, id)
+						if id == tt.stopAt {
+							cancel()
+						}
+						return agent.ToolOutput{Text: "changed"}, nil
+					},
+				}),
+				Variant:  agent.Variant{Provider: "test", Model: "test-model"},
+				Messages: []agent.Message{agent.NewUserMessage("hi")},
+			}
+
+			_, events, err := runAgent(t, ctx, ag)
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("Run = %v, want context.Canceled", err)
+			}
+			if !slices.Equal(ran, tt.ran) {
+				t.Errorf("ran %q, want %q", ran, tt.ran)
+			}
+			ended := eventsOfType[agent.MessageEnded](events)
+			if len(ended) != 1 || !ended[0].Stopped {
+				t.Fatalf("MessageEnded = %+v, want one stopped", ended)
+			}
+			var calls int
+			for _, p := range ended[0].Message.Parts {
+				tp, ok := p.(message.ToolPart)
+				if !ok {
+					continue
+				}
+				calls++
+				if slices.Contains(tt.ran, tp.CallID) {
+					if _, ok := tp.State.(message.ToolStateCompleted); !ok {
+						t.Errorf("%s ended as %+v, want completed", tp.CallID, tp.State)
+					}
+					continue
+				}
+				st, ok := tp.State.(message.ToolStateError)
+				if !ok || st.Error != message.InterruptedError || string(st.Input) != `{"id":"`+tp.CallID+`"}` {
+					t.Errorf("%s ended as %+v, want interrupted, with its input", tp.CallID, tp.State)
+				}
+			}
+			if calls != len(ids) {
+				t.Errorf("the message holds %d calls, want %d", calls, len(ids))
+			}
+		})
+	}
+}
+
 func TestAgent_MaxSteps(t *testing.T) {
 	ag := &agent.Agent{
 		Providers: agenttest.NewProviders(t, &agenttest.Gateway{StreamFunc: func() (agent.StreamResponse, error) {

@@ -135,8 +135,8 @@ func (a *Agent) Run(ctx context.Context) error {
 	return &MaxStepsError{Steps: a.MaxSteps}
 }
 
-// RunTurn streams one model response, processes its tool calls, and reports
-// how many calls it processed. A turn that completes appends its message to
+// RunTurn streams one model response, runs its tool calls, and reports how
+// many calls it made. A turn that completes appends its message to
 // Messages; a failed one appends nothing.
 //
 // The message is opened with MessageStarted and closed with MessageEnded
@@ -241,20 +241,26 @@ func (a *Agent) Emit(ev Event) {
 
 // ExecTools executes pending calls in order, updating each call's part as it
 // starts running and ending it when it finishes, and reports how many calls
-// it processed. Each call retains one part ID across state changes, and runs
+// there were. Each call retains one part ID across state changes, and runs
 // with Asker bound to it, as WithAsker binds it. A call whose input the
 // provider never ended fails without running, as it would act on part of its
-// arguments.
+// arguments. Once ctx ends, no other call starts, whether or not its tool
+// looks at ctx: the calls left stay pending, for EndTurn to end as
+// interrupted, and count too, so that a stopped turn does not read as one
+// that made no calls.
 func (a *Agent) ExecTools(ctx context.Context, s *TurnState) int {
 	calls := 0
 	for slot, tp := range s.PendingTools() {
+		calls++
+		if ctx.Err() != nil {
+			continue
+		}
 		input := tp.Input()
 		started := time.Now().UTC()
 		if !s.Ended[tp.CallID] {
 			slog.Error("run tool", "name", tp.Name, "call_id", tp.CallID, "err", ErrIncompleteToolInput)
 			res := ToolFailure(tp.CallID, ErrIncompleteToolInput.Error())
 			s.EndPart(slot, tp.WithState(ToolStateFor(res, input, started)))
-			calls++
 			continue
 		}
 		s.UpdatePart(slot, tp.WithState(message.ToolStateRunning{Input: input, StartedAt: started}))
@@ -262,7 +268,6 @@ func (a *Agent) ExecTools(ctx context.Context, s *TurnState) int {
 		callCtx := WithAsker(ctx, a.Asker, ToolCallRef{MessageID: s.MessageID, CallID: tp.CallID})
 		res := a.Tools.Execute(callCtx, ToolCall{ID: tp.CallID, Name: tp.Name, Args: input})
 		s.EndPart(slot, tp.WithState(ToolStateFor(res, input, started)))
-		calls++
 	}
 	return calls
 }
