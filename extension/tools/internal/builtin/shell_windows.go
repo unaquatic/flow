@@ -14,10 +14,10 @@ import (
 // lastResortShell is "", as Windows has no POSIX shell of its own.
 const lastResortShell = ""
 
-// fallbackShells returns the shells tried in order when $SHELL is not a
-// usable POSIX shell: Git Bash where Git for Windows installs it, for all
-// users or for one, and then bash from PATH, as MSYS2 or Cygwin put it there.
-func fallbackShells() []string {
+// bashShells returns where bash is looked for, in order: Git Bash where Git
+// for Windows installs it, for all users or for one, and then PATH, where
+// MSYS2 or Cygwin put it.
+func bashShells() []string {
 	var dirs []string
 	for _, dir := range []string{os.Getenv("ProgramFiles"), os.Getenv("ProgramFiles(x86)")} {
 		if dir != "" {

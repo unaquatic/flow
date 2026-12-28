@@ -124,30 +124,35 @@ func TestBash_BackgroundProcessDoesNotBlock(t *testing.T) {
 	}
 }
 
-// TestDefaultShell checks that $SHELL is used only when it names an executable
-// POSIX shell, and that otherwise a POSIX shell is found.
+// TestDefaultShell checks that bash is the default whatever $SHELL is, that
+// $SHELL chooses which bash when it names one, and that it is used without
+// bash only when it names an executable POSIX shell.
 func TestDefaultShell(t *testing.T) {
-	t.Setenv("SHELL", "")
-	fallback := DefaultShell()
-	if !slices.Contains(posixShells, filepath.Base(fallback)) {
-		t.Fatalf("fallback shell %q is not a POSIX shell", fallback)
-	}
-
-	dir := t.TempDir()
-	fish := filepath.Join(dir, "fish")
-	if err := os.WriteFile(fish, []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
+	path, login, empty := t.TempDir(), t.TempDir(), t.TempDir()
+	bash := filepath.Join(path, "bash")
+	loginBash, zsh, fish := filepath.Join(login, "bash"), filepath.Join(login, "zsh"), filepath.Join(login, "fish")
+	for _, shell := range []string{bash, loginBash, zsh, fish} {
+		if err := os.WriteFile(shell, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	tests := map[string]struct {
+		path  string
 		shell string
 		want  string
 	}{
-		"posix shell":     {shell: "/bin/sh", want: "/bin/sh"},
-		"non-posix shell": {shell: fish, want: fallback},
-		"missing shell":   {shell: filepath.Join(dir, "zsh"), want: fallback},
+		"no login shell":                 {path: path, want: bash},
+		"zsh login shell":                {path: path, shell: zsh, want: bash},
+		"bash login shell":               {path: path, shell: loginBash, want: loginBash},
+		"missing bash login shell":       {path: path, shell: filepath.Join(empty, "bash"), want: bash},
+		"no bash, zsh login shell":       {path: empty, shell: zsh, want: zsh},
+		"no bash, non-posix login shell": {path: empty, shell: fish, want: lastResortShell},
+		"no bash, missing login shell":   {path: empty, shell: filepath.Join(empty, "zsh"), want: lastResortShell},
+		"no bash and no login shell":     {path: empty, want: lastResortShell},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("PATH", tt.path)
 			t.Setenv("SHELL", tt.shell)
 			if got := DefaultShell(); got != tt.want {
 				t.Errorf("DefaultShell() with SHELL=%q = %q; want %q", tt.shell, got, tt.want)

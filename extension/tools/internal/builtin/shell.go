@@ -38,12 +38,19 @@ func ShellName(path string) string {
 	return name
 }
 
-// DefaultShell returns the shell that the bash tool runs commands with: $SHELL
-// when it names an executable POSIX shell, and otherwise the first executable
-// of fallbackShells (/bin/zsh on macOS, then bash from PATH; Git Bash on
-// Windows), or else /bin/sh, or "" on Windows, which has no shell of its own.
+// DefaultShell returns the shell that the bash tool runs commands with: bash,
+// whatever the user's login shell is. $SHELL chooses which bash when it names
+// one, and otherwise it is the first executable of bashShells (bash from PATH;
+// Git Bash on Windows). Without bash, it is $SHELL when that names an
+// executable POSIX shell, or else /bin/sh, or "" on Windows, which has no
+// shell of its own.
 func DefaultShell() string {
-	for _, c := range slices.Concat([]string{os.Getenv("SHELL")}, fallbackShells()) {
+	login := os.Getenv("SHELL")
+	candidates := append(bashShells(), login)
+	if ShellName(login) == "bash" {
+		candidates = slices.Insert(candidates, 0, login)
+	}
+	for _, c := range candidates {
 		if !slices.Contains(posixShells, ShellName(c)) {
 			continue
 		}
