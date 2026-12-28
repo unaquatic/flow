@@ -3,7 +3,7 @@
 |                                                                        |
 |■ Question                                                              |
 |                                                                        |
-|  [1] Which database should the cache use?    SQLite (Recommended)      |
+|  [1] Which database should the cache use?    SQLite                    |
 |  [2] Which checks should run before commit?  go vet, staticcheck,      |
 |  also gofmt                                                            |
 |                                                                        |
@@ -12,7 +12,7 @@
 |                                                                        |
 |C CCCCCCCC                                                              |
 |                                                                        |
-|  BBB BBBBB BBBBBBBB BBBBBB BBB BBBBB BBBB    CCCCCC CCCCCCCCCCCCC      |
+|  BBB BBBBB BBBBBBBB BBBBBB BBB BBBBB BBBB    CCCCCC                    |
 |  BBB BBBBB BBBBBB BBBBBB BBB BBBBBB BBBBBBB  CC CCCC CCCCCCCCCCCC      |
 |  CCCC CCCCC                                                            |
 |                                                                        |

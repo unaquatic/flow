@@ -39,7 +39,7 @@ func runQuestion(t *testing.T, ctx context.Context, asker agent.Asker, input str
 }
 
 const twoQuestions = `{"questions":[
-	{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite (Recommended)","description":"Reuse the app database"},{"label":"In memory"}]},
+	{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite","recommended":true,"description":"Reuse the app database"},{"label":"In memory"}]},
 	{"question":"Which checks should run before commit?","header":"Checks","options":[{"label":"go vet"},{"label":"go test"},{"label":"staticcheck"}],"multiple":true}
 ]}`
 
@@ -47,7 +47,7 @@ const twoQuestions = `{"questions":[
 // question with what the user picked and typed below it, and as metadata.
 func TestQuestion_Answered(t *testing.T) {
 	answers := []agent.Answer{
-		{Options: []string{"SQLite (Recommended)"}},
+		{Options: []string{"SQLite"}},
 		{Options: []string{"go vet", "staticcheck"}, Text: "also run gofmt\non every file"},
 	}
 	asker := &scriptedAsker{answers: answers}
@@ -56,7 +56,7 @@ func TestQuestion_Answered(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "The user answered your questions.\n\n" +
-		"Which database should the cache use?\n- SQLite (Recommended)\n\n" +
+		"Which database should the cache use?\n- SQLite\n\n" +
 		"Which checks should run before commit?\n- go vet\n- staticcheck\n- (typed) also run gofmt\n  on every file"
 	if out.Text != want || out.IsError {
 		t.Errorf("output = %q (error %v), want %q", out.Text, out.IsError, want)
@@ -157,12 +157,12 @@ func TestParseQuestions(t *testing.T) {
 	}
 
 	var v any
-	json.Unmarshal([]byte(`[{"question":"  Which?\n","header":" Cache\n DB ","options":[{"label":" In\n memory ","description":" Fast "}]}]`), &v)
+	json.Unmarshal([]byte(`[{"question":"  Which?\n","header":" Cache\n DB ","options":[{"label":" In\n memory ","description":" Fast ","recommended":true}]}]`), &v)
 	qs, err := ParseQuestions(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := agent.Question{Question: "Which?", Header: "Cache DB", Options: []agent.QuestionOption{{Label: "In memory", Description: "Fast"}}}
+	want := agent.Question{Question: "Which?", Header: "Cache DB", Options: []agent.QuestionOption{{Label: "In memory", Description: "Fast", Recommended: true}}}
 	if !reflect.DeepEqual(qs[0], want) {
 		t.Errorf("question = %+v, want %+v", qs[0], want)
 	}

@@ -32,6 +32,9 @@ type QuestionOption struct {
 	Label string `json:"label"`
 	// Description says what picking the option means, or is empty.
 	Description string `json:"description,omitempty"`
+	// Recommended marks the option that whoever asks recommends, which
+	// clients show beside its Label rather than in it.
+	Recommended bool `json:"recommended,omitempty"`
 }
 
 // Answer is what the user answered a Question: the options they picked, the

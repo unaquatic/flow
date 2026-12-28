@@ -175,8 +175,8 @@ func todoTurn(ui *UI) {
 // questionFrameInput asks which database the cache uses, of two, and which
 // checks run, of two, which takes several.
 const questionFrameInput = `{"questions":[` +
-	`{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite (Recommended)","description":"Reuse the app database"},{"label":"In memory","description":"Fast, but lost on restart"}]},` +
-	`{"question":"Which checks should run before commit?","header":"Checks","options":[{"label":"go vet"},{"label":"go test"},{"label":"staticcheck","description":"Extra lints"}],"multiple":true}]}`
+	`{"question":"Which database should the cache use?","header":"Cache DB","options":[{"label":"SQLite","recommended":true,"description":"Reuse the app database"},{"label":"In memory","description":"Fast, but lost on restart"}]},` +
+	`{"question":"Which checks should run before commit?","header":"Checks","options":[{"label":"go vet","recommended":true},{"label":"go test"},{"label":"staticcheck","description":"Extra lints"}],"multiple":true}]}`
 
 // frameQuestion returns the request of questionFrameInput's questions, as
 // the app asks them.
@@ -592,7 +592,7 @@ func TestTranscriptFrames(t *testing.T) {
 		{name: "agent_tool_question_answered", w: 72, h: 8, add: func(ui *UI) {
 			questionTurn(ui, func(in json.RawMessage) message.ToolState {
 				return message.ToolStateCompleted{Input: in, Output: "The user answered your questions.", Metadata: map[string]any{
-					"answers": []agent.Answer{{Options: []string{"SQLite (Recommended)"}}, {Options: []string{"go vet", "staticcheck"}, Text: "also gofmt"}},
+					"answers": []agent.Answer{{Options: []string{"SQLite"}}, {Options: []string{"go vet", "staticcheck"}, Text: "also gofmt"}},
 				}}
 			})
 		}},

@@ -3,6 +3,7 @@ package ui
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,48 +156,50 @@ func TestQuestion_AnsweredInTheBanner(t *testing.T) {
 	q.until(app.TypeAgentEnded)
 }
 
-// hints returns the hint after each row's name of show, such as PickedMark.
-func hints(show EventBannerShow) []string {
-	var out []string
+// picks returns whether each row of show is picked, as CheckMark marks it,
+// in its box or in place of its number.
+func picks(show EventBannerShow) []bool {
+	var out []bool
 	for _, item := range show.Items {
-		out = append(out, item.Hint)
+		out = append(out, strings.Contains(item.Name, CheckMark(true)))
 	}
 	return out
 }
 
 // TestQuestion_TypedBesidePicked checks that on a question that takes one,
-// a typed answer stays beside the option picked, both marked with
-// PickedMark, whose column of descriptions holds still as rows are picked;
+// a typed answer stays beside the option picked, both showing "[✓]" in place
+// of their numbers, whose column of descriptions holds still as rows are
+// picked;
 // that a second option picked takes the first's place, and enter on the
 // option picked unpicks it, leaving the text; and that the run gets both
 // the option and the text.
 func TestQuestion_TypedBesidePicked(t *testing.T) {
 	q := newQuestionTest(t, questionInput)
 	first := bannerOf(t, q.ask())
-	if !slices.Equal(hints(first), []string{"", "", ""}) || first.NameWidth == 0 {
-		t.Fatalf("first page hints %q, name width %d; want none picked, and room for the mark", hints(first), first.NameWidth)
+	if !slices.Equal(picks(first), []bool{false, false, false}) || first.NameWidth == 0 {
+		t.Fatalf("first page picks %v, name width %d; want none picked, and a column for the descriptions", picks(first), first.NameWidth)
 	}
 	q.s.ChooseQuestionRow(CustomRow)
 	typed := bannerOf(t, q.s.SubmitQuestionText("Redis"))
-	if !slices.Equal(hints(typed), []string{"", "", PickedMark}) || typed.NameWidth != first.NameWidth {
-		t.Errorf("after typing: hints %q, name width %d; want the custom row marked, the column where it was", hints(typed), typed.NameWidth)
+	if !slices.Equal(picks(typed), []bool{false, false, true}) || typed.NameWidth != first.NameWidth {
+		t.Errorf("after typing: picks %v, name width %d; want the custom row checked, the column where it was", picks(typed), typed.NameWidth)
 	}
 	if next := bannerOf(t, q.s.ChooseQuestionRow(QuestionRow(0))); next.Title != "Checks [2/2]" {
 		t.Fatalf("picking SQLite: %+v, want the next question", next)
 	}
 	back := bannerOf(t, q.s.MoveQuestion(-1))
-	if !slices.Equal(hints(back), []string{PickedMark, "", PickedMark}) || back.SelectedIdx != 0 ||
+	if !slices.Equal(picks(back), []bool{true, false, true}) || back.SelectedIdx != 0 ||
 		!reflect.DeepEqual(q.s.state.Question.Answers[0], agent.Answer{Options: []string{"SQLite"}, Text: "Redis"}) {
-		t.Fatalf("back on the first question: hints %q, selected %d, answer %+v; want SQLite and the text both picked", hints(back), back.SelectedIdx, q.s.state.Question.Answers[0])
+		t.Fatalf("back on the first question: picks %v, selected %d, answer %+v; want SQLite and the text both picked", picks(back), back.SelectedIdx, q.s.state.Question.Answers[0])
 	}
 	unpicked := bannerOf(t, q.s.ChooseQuestionRow(QuestionRow(0)))
-	if unpicked.Title != "Cache DB [1/2]" || !slices.Equal(hints(unpicked), []string{"", "", PickedMark}) ||
+	if unpicked.Title != "Cache DB [1/2]" || !slices.Equal(picks(unpicked), []bool{false, false, true}) ||
 		!reflect.DeepEqual(q.s.state.Question.Answers[0], agent.Answer{Text: "Redis"}) {
-		t.Fatalf("enter on SQLite, picked: %q, answer %+v; want it unpicked, the text left, and the page kept", hints(unpicked), q.s.state.Question.Answers[0])
+		t.Fatalf("enter on SQLite, picked: %v, answer %+v; want it unpicked, the text left, and the page kept", picks(unpicked), q.s.state.Question.Answers[0])
 	}
 	q.s.ChooseQuestionRow(QuestionRow(1))
-	if got := hints(bannerOf(t, q.s.MoveQuestion(-1))); !slices.Equal(got, []string{"", PickedMark, PickedMark}) {
-		t.Errorf("after picking In memory: hints %q, want it alone picked, beside the text", got)
+	if got := picks(bannerOf(t, q.s.MoveQuestion(-1))); !slices.Equal(got, []bool{false, true, true}) {
+		t.Errorf("after picking In memory: picks %v, want it alone picked, beside the text", got)
 	}
 	q.s.MoveQuestion(1)
 	q.s.ToggleQuestionRow(QuestionRow(0))
