@@ -270,6 +270,73 @@ func TestDisabled(t *testing.T) {
 	}
 }
 
+// TestOnMove_KeepsEdits checks that a move hands the workspace it leaves to
+// Leave, before it changes a file, when the messages there did not record it,
+// and that it changes none when that cannot be stored.
+func TestOnMove_KeepsEdits(t *testing.T) {
+	e := newTestExtension(t, 0)
+	seed := filepath.Join(e.Service.Worktree, "seed.txt")
+	write := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(seed, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func() string {
+		t.Helper()
+		data, err := os.ReadFile(seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	track := func() Hash {
+		t.Helper()
+		h, err := e.Service.Track(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	sent := track()
+	write("answered")
+	branch := []message.Content{
+		{ID: "u1", Role: message.RoleUser, Parts: []message.ContentPart{SnapshotPart{Tree: sent}}},
+		{ID: "a1", Role: message.RoleAgent, Parts: []message.ContentPart{SnapshotPart{Tree: track()}}},
+	}
+	var kept []Hash
+	m := extension.Move{Branch: branch, LeftBranch: branch, LeftHead: "a1", Leave: func(p message.ContentPart) error {
+		if got := read(); got != "edited" {
+			t.Errorf("seed.txt = %q as the workspace is kept, want it as it was", got)
+		}
+		kept = append(kept, p.(SnapshotPart).Tree)
+		return nil
+	}}
+
+	write("edited")
+	edited := track()
+	keep := m.Leave
+	errFull := errors.New("disk full")
+	m.Leave = func(message.ContentPart) error { return errFull }
+	if _, err := e.OnMove(t.Context(), m); !errors.Is(err, errFull) {
+		t.Fatalf("OnMove that cannot keep the workspace = %v, want %v", err, errFull)
+	}
+	if got := read(); got != "edited" {
+		t.Errorf("seed.txt = %q after a failed move, want it untouched", got)
+	}
+
+	m.Leave = keep
+	if _, err := e.OnMove(t.Context(), m); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(kept, []Hash{edited}) {
+		t.Errorf("kept %v, want the edited workspace, %v", kept, edited)
+	}
+	if got := read(); got != "seed" {
+		t.Errorf("seed.txt = %q after the move, want seed", got)
+	}
+}
+
 // TestSettings checks that the settings read as their own section does, and
 // as the bare true or false that older config files held, and that they turn
 // snapshots on unless they say otherwise.

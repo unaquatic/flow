@@ -62,7 +62,7 @@ func (s Session) undo() (MoveResult, error) {
 	if !ok {
 		return MoveResult{}, ErrNothingToUndo
 	}
-	return s.moveTo(v.Messages, session.Head{ID: target, Forward: v.Leaf()})
+	return s.moveTo(v, v.Messages, session.Head{ID: target, Forward: v.Leaf()})
 }
 
 // redo moves the session forward by one prompt and its run, towards the branch
@@ -84,7 +84,7 @@ func (s Session) redo() (MoveResult, error) {
 	if target != v.Leaf() {
 		h.Forward = v.Leaf()
 	}
-	return s.moveTo(v.Messages, h)
+	return s.moveTo(v, v.Messages, h)
 }
 
 // checkoutAt moves the session to the state before messageID. An empty
@@ -98,18 +98,18 @@ func (s Session) checkoutAt(messageID message.ID) (MoveResult, error) {
 		if !v.Head.MovedBack() {
 			return MoveResult{}, ErrNothingToRedo
 		}
-		return s.moveTo(v.Messages, session.Head{ID: v.Head.Forward})
+		return s.moveTo(v, v.Messages, session.Head{ID: v.Head.Forward})
 	}
 	if idx := slices.IndexFunc(v.Messages, sameID(messageID)); idx >= 0 {
-		return s.moveTo(v.Messages, session.Head{ID: precedes(v.Messages, idx), Forward: v.Leaf()})
+		return s.moveTo(v, v.Messages, session.Head{ID: precedes(v.Messages, idx), Forward: v.Leaf()})
 	}
-	return s.checkoutOffBranch(messageID)
+	return s.checkoutOffBranch(v, messageID)
 }
 
-// checkoutOffBranch moves to a point on a branch the session is not currently
-// on. Like a branch switch the move is sideways, so it leaves nothing ahead to
-// redo: the branch being left stays reachable by name.
-func (s Session) checkoutOffBranch(messageID message.ID) (MoveResult, error) {
+// checkoutOffBranch moves from v to a point on a branch the session is not
+// currently on. Like a branch switch the move is sideways, so it leaves
+// nothing ahead to redo: the branch being left stays reachable by name.
+func (s Session) checkoutOffBranch(v branchView, messageID message.ID) (MoveResult, error) {
 	branch, _, err := s.branchThrough(messageID)
 	if err != nil {
 		return MoveResult{}, err
@@ -118,7 +118,7 @@ func (s Session) checkoutOffBranch(messageID message.ID) (MoveResult, error) {
 	if idx < 0 {
 		return MoveResult{}, session.ErrMessageNotFound
 	}
-	return s.moveTo(branch, session.Head{ID: precedes(branch, idx)})
+	return s.moveTo(v, branch, session.Head{ID: precedes(branch, idx)})
 }
 
 // precedes returns the message before branch[idx], or an empty ID at the root.
@@ -140,11 +140,15 @@ func sameID(id message.ID) func(message.Content) bool {
 // The move is sideways rather than backwards, so it leaves nothing ahead to
 // redo: the branch being left stays reachable by switching back to it.
 func (s Session) switchBranch(messageID message.ID) (MoveResult, error) {
+	v, err := s.branchView()
+	if err != nil {
+		return MoveResult{}, err
+	}
 	branch, leaf, err := s.branchThrough(messageID)
 	if err != nil {
 		return MoveResult{}, err
 	}
-	return s.moveTo(branch, session.Head{ID: leaf})
+	return s.moveTo(v, branch, session.Head{ID: leaf})
 }
 
 // branchThrough returns the branch that runs through messageID to its newest
@@ -195,13 +199,26 @@ func (s Session) head() (session.Head, error) {
 // hook to check out anything. branch must contain h.ID. A hook that fails,
 // or refuses the move, leaves the head where it was.
 //
-// The hooks are given the destination alone, never the point being left:
-// undo, redo, and a branch switch are this one operation.
-func (s Session) moveTo(branch []message.Content, h session.Head) (MoveResult, error) {
+// from is the point the session leaves, where the hooks keep what changed
+// there since its messages were stored, as extension.Move.Leave stores it.
+// What they bring back depends on the destination alone: undo, redo, and a
+// branch switch are this one operation.
+func (s Session) moveTo(from branchView, branch []message.Content, h session.Head) (MoveResult, error) {
 	if h.ID != "" && !slices.ContainsFunc(branch, sameID(h.ID)) {
 		return MoveResult{}, session.ErrMessageNotFound
 	}
-	m := extension.Move{SessionID: s.id, Branch: branch, Head: h.ID}
+	branch, err := s.withWorkspace(branch, h.ID)
+	if err != nil {
+		return MoveResult{}, err
+	}
+	left, err := s.withWorkspace(from.Messages, from.Head.ID)
+	if err != nil {
+		return MoveResult{}, err
+	}
+	m := extension.Move{
+		SessionID: s.id, Branch: branch, Head: h.ID, LeftBranch: left, LeftHead: from.Head.ID,
+		Leave: func(part message.ContentPart) error { return s.keepWorkspace(from.Head.ID, part) },
+	}
 	var moved MoveResult
 	for hook := range extension.Hooks[extension.MoveHook](s.app.extensions) {
 		res, err := hook.OnMove(s.ctx, m)
@@ -215,6 +232,37 @@ func (s Session) moveTo(branch []message.Content, h session.Head) (MoveResult, e
 		return MoveResult{}, err
 	}
 	return moved, nil
+}
+
+// keepWorkspace stores part, which holds the workspace as the session leaves
+// it at head, as a fork of message.TypeWorkspace below head, or as a root
+// when head is empty. The transcript does not show it, no run sends it, and
+// it goes when head is deleted.
+func (s Session) keepWorkspace(head message.ID, part message.ContentPart) error {
+	return s.app.sessions.AppendFork(s.ctx, s.id, head, &message.Content{
+		ID: message.NewID(), Role: message.RoleUser, Parts: []message.ContentPart{part}, Type: message.TypeWorkspace,
+	})
+}
+
+// withWorkspace returns branch with the message that keepWorkspace last
+// stored at head, a message of branch or empty for its start, inserted right
+// after head. It returns branch as it is when there is none, or when the
+// prompt that follows head on branch was stored later, since that prompt
+// recorded the workspace as it had become.
+func (s Session) withWorkspace(branch []message.Content, head message.ID) ([]message.Content, error) {
+	next := 0
+	if head != "" {
+		next = slices.IndexFunc(branch, sameID(head)) + 1
+	}
+	var after message.ID
+	if next < len(branch) && branch[next].Role == message.RoleUser {
+		after = branch[next].ID
+	}
+	kept, err := s.app.sessions.LatestFork(s.ctx, s.id, head, message.TypeWorkspace, after)
+	if err != nil || kept == nil {
+		return branch, err
+	}
+	return slices.Insert(slices.Clone(branch), next, *kept), nil
 }
 
 // undoTarget returns the message a rewound session should end at, which is the

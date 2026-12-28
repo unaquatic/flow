@@ -2,6 +2,7 @@ package snapshot
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -12,12 +13,20 @@ import (
 
 // OnMove resets the workspace to the tree recorded for m.Head, and reports the
 // files the move changed and the hash of that tree, as the Checkout of its
-// result. The tree comes from the transcript, so the result
-// depends only on the destination and never on the point being left: undo,
-// redo, and a branch switch are this one operation.
+// result. The tree comes from the messages at the destination, so the result
+// never depends on the point being left: undo, redo, and a branch switch are
+// this one operation.
+//
+// A workspace that no longer matches the tree recorded for m.LeftHead holds
+// changes made since, such as the user's own edits. Its tree is handed to
+// m.Leave before any file changes, so that a move back there restores them.
+// A move to the point the session is at already leaves them as they are.
 //
 // It refuses the move with ErrDisabled while snapshots are disabled, and
-// with ErrNoSnapshot when no tree was recorded for m.Head.
+// with ErrNoSnapshot when no tree was recorded for m.Head, and fails when it
+// cannot record the workspace being left. A checkout that fails partway is
+// taken back, so a move that fails leaves every file as it was, unless that
+// fails too, which the error then tells.
 func (e *Extension) OnMove(ctx context.Context, m extension.Move) (extension.MoveResult, error) {
 	if e.Disabled() {
 		return extension.MoveResult{}, ErrDisabled
@@ -28,10 +37,28 @@ func (e *Extension) OnMove(ctx context.Context, m extension.Move) (extension.Mov
 	}
 	before, err := e.Service.Track(ctx)
 	if err != nil {
-		slog.Warn("track snapshot before checkout", "err", err)
+		return extension.MoveResult{}, fmt.Errorf("record the workspace before the move: %w", err)
+	}
+	// A point with no tree of its own reads as the zero Hash, and so as
+	// changed.
+	if left, _ := TreeAt(m.LeftBranch, m.LeftHead); left != before {
+		if err := m.Leave(SnapshotPart{ID: message.NewPartID(), Tree: before}); err != nil {
+			return extension.MoveResult{}, fmt.Errorf("keep the workspace before the move: %w", err)
+		}
+		if m.Head == m.LeftHead {
+			// The changes just kept are the newest at this point, which the
+			// session does not leave.
+			tree = before
+		}
 	}
 	if err := e.Service.Checkout(ctx, tree); err != nil {
-		return extension.MoveResult{}, fmt.Errorf("checkout %s: %w", tree, err)
+		err = fmt.Errorf("checkout %s: %w", tree, err)
+		// The checkout may have changed some files, which the next move
+		// would take for the user's changes. ctx may be what ended it.
+		if undoErr := e.Service.Checkout(context.WithoutCancel(ctx), before); undoErr != nil {
+			err = errors.Join(err, fmt.Errorf("put the workspace back to %s: %w", before, undoErr))
+		}
+		return extension.MoveResult{}, err
 	}
 	after, err := e.Service.Track(ctx)
 	if err != nil {
@@ -66,7 +93,9 @@ func TreeAt(branch []message.Content, head message.ID) (Hash, error) {
 // branch had run. When the next message is a prompt that recorded a tree, it
 // is that tree: a prompt changes no files, so its tree is the workspace just
 // before it, including what changed after the messages before it ended,
-// such as edits made outside the session between turns. Otherwise it is the
+// such as edits made outside the session between turns. So it is when the
+// next is the message that OnMove kept the workspace in as the session left
+// that point, which is of the user's too. Otherwise it is the
 // newest tree the first n messages ended with. It returns the zero Hash when
 // there is no such tree.
 func TreeAfter(branch []message.Content, n int) Hash {

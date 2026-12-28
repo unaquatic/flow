@@ -16,7 +16,8 @@ type Tree struct {
 	// precedes it.
 	Messages []message.Content
 	// Forks are the messages of the exchanges that forked off the session's
-	// conversation, such as those that titled it, each of a type other than
+	// conversation, such as those that titled it, and the workspaces kept as
+	// the session left a point of it, each of a type other than
 	// chat, in the order they were stored. Each continues a message of
 	// Messages, or the one before it in its fork, which precedes it. The
 	// transcript never ends at one.
@@ -77,7 +78,7 @@ func (s Session) navigate(messageID message.ID) (MoveResult, error) {
 		if err != nil {
 			return MoveResult{}, err
 		}
-		return s.moveTo(branch, session.Head{ID: messageID})
+		return s.moveTo(v, branch, session.Head{ID: messageID})
 	}
 	h := session.Head{ID: messageID}
 	if messageID != v.Leaf() {
@@ -86,5 +87,5 @@ func (s Session) navigate(messageID message.ID) (MoveResult, error) {
 	if h == v.Head {
 		return MoveResult{}, ErrAlreadyThere
 	}
-	return s.moveTo(v.Messages, h)
+	return s.moveTo(v, v.Messages, h)
 }

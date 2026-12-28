@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -351,6 +352,228 @@ func TestUndo_KeepsChangesMadeBetweenTurns(t *testing.T) {
 			}
 		})
 	}
+}
+
+// writeFiles writes files, by name, to the worktree, as the user does between
+// turns, and removes those whose content is empty.
+func writeFiles(t *testing.T, worktree string, files map[string]string) {
+	t.Helper()
+	for name, content := range files {
+		path := filepath.Join(worktree, name)
+		if content == "" {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// wantFiles checks the contents of files of the worktree, by name, "" for one
+// that must not be there, at the step that when names.
+func wantFiles(t *testing.T, worktree, when string, files map[string]string) {
+	t.Helper()
+	for name, want := range files {
+		if got := readFile(t, worktree, name); got != want {
+			t.Errorf("%s: %s = %q, want %q", when, name, got, want)
+		}
+	}
+}
+
+// keptWorkspaces returns the messages that hold the workspace as a move left
+// it.
+func keptWorkspaces(t *testing.T, w Session) []message.Content {
+	t.Helper()
+	kept, err := w.app.sessions.ForkMessagesOf(t.Context(), w.id, message.TypeWorkspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kept
+}
+
+// TestMove_KeepsEditsMadeSinceTheTurn checks that what the user changed after
+// a turn ended, which no message recorded, is there again once the session is
+// back where the change was made: after a redo, after a second undo, and after
+// a checkout of a branch that was left. The transcript shows nothing of it.
+func TestMove_KeepsEditsMadeSinceTheTurn(t *testing.T) {
+	w, worktree := newTestSession(t, "ses_edits")
+	move := func(name string, op func() (MoveResult, error)) {
+		t.Helper()
+		if _, err := op(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1", "b.txt": "b"})
+	seedTurn(t, w, worktree, "second", map[string]string{"a.txt": "v2"})
+	tip := storedSession(t, w.app.sessions, w.id).Head.ID
+
+	atTip := map[string]string{"a.txt": "v2 edited", "b.txt": "", "mine.txt": "mine"}
+	writeFiles(t, worktree, atTip)
+	move("undo", w.undo)
+	wantFiles(t, worktree, "after undo", map[string]string{"a.txt": "v1", "b.txt": "b", "mine.txt": ""})
+
+	// An edit made while moved back belongs to that point.
+	atFirst := map[string]string{"a.txt": "v1 edited"}
+	writeFiles(t, worktree, atFirst)
+	move("redo", w.redo)
+	wantFiles(t, worktree, "after redo", atTip)
+	move("second undo", w.undo)
+	wantFiles(t, worktree, "after the second undo", map[string]string{"a.txt": "v1 edited", "b.txt": "b", "mine.txt": ""})
+
+	if msgs := branchOf(t, w.app.sessions, w.id); len(msgs) != 2 {
+		t.Errorf("the transcript has %d messages, want the first turn's 2", len(msgs))
+	}
+
+	// Another prompt, in place of a redo, leaves the edits on the branch.
+	seedTurn(t, w, worktree, "instead", map[string]string{"a.txt": "v3"})
+	wantFiles(t, worktree, "after another prompt", map[string]string{"a.txt": "v3", "mine.txt": ""})
+	move("navigate back", func() (MoveResult, error) { return w.navigate(tip) })
+	wantFiles(t, worktree, "back on the branch", atTip)
+}
+
+// TestMove_PromptSupersedesKeptEdits checks that a prompt sent from a point
+// takes the place of the edits kept there before, since it records the
+// workspace as it stood by then.
+func TestMove_PromptSupersedesKeptEdits(t *testing.T) {
+	w, worktree := newTestSession(t, "ses_supersede")
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1"})
+	writeFiles(t, worktree, map[string]string{"mine.txt": "old"})
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	if _, err := w.redo(); err != nil {
+		t.Fatalf("redo: %v", err)
+	}
+	writeFiles(t, worktree, map[string]string{"mine.txt": "new"})
+	seedTurn(t, w, worktree, "second", map[string]string{"a.txt": "v2"})
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("undo of the second turn: %v", err)
+	}
+	wantFiles(t, worktree, "after undoing the second turn", map[string]string{"a.txt": "v1", "mine.txt": "new"})
+}
+
+// TestMove_KeepsEditsBeforeTheFirstMessage checks that edits made at the start
+// of a session, where no message is left to hold them, are kept too.
+func TestMove_KeepsEditsBeforeTheFirstMessage(t *testing.T) {
+	w, worktree := newTestSession(t, "ses_start")
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1"})
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	writeFiles(t, worktree, map[string]string{"mine.txt": "mine"})
+	if _, err := w.redo(); err != nil {
+		t.Fatalf("redo: %v", err)
+	}
+	wantFiles(t, worktree, "after redo", map[string]string{"a.txt": "v1", "mine.txt": ""})
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("second undo: %v", err)
+	}
+	wantFiles(t, worktree, "after the second undo", map[string]string{"a.txt": "", "mine.txt": "mine"})
+}
+
+// TestMove_StoresNothingWithoutEdits checks that moves store a workspace only
+// when it holds an edit that nothing recorded yet, and the same edit once.
+func TestMove_StoresNothingWithoutEdits(t *testing.T) {
+	w, worktree := newTestSession(t, "ses_clean")
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1"})
+	seedTurn(t, w, worktree, "second", map[string]string{"a.txt": "v2"})
+	roundTrip := func() {
+		t.Helper()
+		for range 2 {
+			if _, err := w.undo(); err != nil {
+				t.Fatalf("undo: %v", err)
+			}
+		}
+		for range 2 {
+			if _, err := w.redo(); err != nil {
+				t.Fatalf("redo: %v", err)
+			}
+		}
+	}
+	roundTrip()
+	if kept := keptWorkspaces(t, w); len(kept) != 0 {
+		t.Errorf("moves without an edit stored %d workspaces, want none", len(kept))
+	}
+	writeFiles(t, worktree, map[string]string{"mine.txt": "mine"})
+	roundTrip()
+	roundTrip()
+	if kept := keptWorkspaces(t, w); len(kept) != 1 || kept[0].Role != message.RoleUser {
+		t.Errorf("moves with one edit stored %+v, want one message of the user's", kept)
+	}
+	wantFiles(t, worktree, "after the round trips", map[string]string{"a.txt": "v2", "mine.txt": "mine"})
+}
+
+// TestMove_ToWhereItIsKeepsEdits checks that a move to the point the session
+// is at already, as choosing the prompt just undone makes, leaves the user's
+// edits there as they are, and that they are still that point's after it.
+func TestMove_ToWhereItIsKeepsEdits(t *testing.T) {
+	w, worktree := newTestSession(t, "ses_same")
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1"})
+	second := seedTurn(t, w, worktree, "second", map[string]string{"a.txt": "v2"})
+	tip := storedSession(t, w.app.sessions, w.id).Head.ID
+
+	writeFiles(t, worktree, map[string]string{"a.txt": "tip edit"})
+	moved, err := w.switchBranch(tip)
+	if err != nil || len(moved.Files) != 0 {
+		t.Fatalf("switch to the branch it is on = %+v, %v; want no change", moved, err)
+	}
+	wantFiles(t, worktree, "after switching to the same branch", map[string]string{"a.txt": "tip edit"})
+
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	writeFiles(t, worktree, map[string]string{"a.txt": "undone edit"})
+	if moved, err := w.checkoutAt(second); err != nil || len(moved.Files) != 0 {
+		t.Fatalf("checkout of the undone prompt = %+v, %v; want no change", moved, err)
+	}
+	wantFiles(t, worktree, "after checking out the undone prompt", map[string]string{"a.txt": "undone edit"})
+	if _, err := w.redo(); err != nil {
+		t.Fatalf("redo: %v", err)
+	}
+	wantFiles(t, worktree, "after redo", map[string]string{"a.txt": "tip edit"})
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("second undo: %v", err)
+	}
+	wantFiles(t, worktree, "after the second undo", map[string]string{"a.txt": "undone edit"})
+}
+
+// TestMove_FailedPartwayRestoresTheWorkspace checks that a move that fails
+// once it has changed some files puts them back, so that no later move takes
+// the half of it that was done for the user's edits.
+func TestMove_FailedPartwayRestoresTheWorkspace(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder that refuses writes")
+	}
+	w, worktree := newTestSession(t, "ses_partway")
+	sub := filepath.Join(worktree, "sub")
+	seedTurn(t, w, worktree, "first", map[string]string{"a.txt": "v1", "sub/b.txt": "b1"})
+	seedTurn(t, w, worktree, "second", map[string]string{"a.txt": "v2", "sub/b.txt": "b2", "added.txt": "new"})
+	writeFiles(t, worktree, map[string]string{"mine.txt": "mine"})
+	atTip := map[string]string{"a.txt": "v2", "sub/b.txt": "b2", "added.txt": "new", "mine.txt": "mine"}
+
+	if err := os.Chmod(sub, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(sub, 0o700) })
+	if _, err := w.undo(); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("undo into a read-only folder = %v, want os.ErrPermission", err)
+	}
+	wantFiles(t, worktree, "after the failed undo", atTip)
+
+	if err := os.Chmod(sub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.undo(); err != nil {
+		t.Fatalf("undo: %v", err)
+	}
+	wantFiles(t, worktree, "after undo", map[string]string{"a.txt": "v1", "sub/b.txt": "b1", "added.txt": "", "mine.txt": ""})
+	if _, err := w.redo(); err != nil {
+		t.Fatalf("redo: %v", err)
+	}
+	wantFiles(t, worktree, "after redo", atTip)
 }
 
 // changedFiles returns the base names of the files a move changed, sorted,

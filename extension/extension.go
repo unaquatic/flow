@@ -95,10 +95,23 @@ type Move struct {
 	// SessionID is the session that moves.
 	SessionID message.SessionID
 	// Branch is the branch the session moves onto, from its root to a leaf.
+	// Right after Head it also holds the message of message.TypeWorkspace
+	// that Leave stored as the session last left that point, unless the
+	// prompt that follows Head was stored since, and so recorded the
+	// workspace later.
 	Branch []message.Content
 	// Head is the message of Branch the session's transcript ends at after
 	// the move, or empty when it then shows none.
 	Head message.ID
+	// LeftBranch and LeftHead are the branch and the point of it that the
+	// session leaves, as Branch and Head are those it moves to.
+	LeftBranch []message.Content
+	LeftHead   message.ID
+	// Leave stores part, which holds the workspace as the session leaves
+	// it, as a message of message.TypeWorkspace below LeftHead, for a later
+	// move back there to find in its Branch. A hook calls it before it
+	// changes anything, and fails the move when it fails.
+	Leave func(part message.ContentPart) error
 }
 
 // MoveResult is what a MoveHook changed to follow a move.
@@ -211,7 +224,9 @@ type MoveHook interface {
 	Extension
 	// OnMove brings what the extension keeps in step with the session to
 	// where it stood after m.Head, or before the first message of m.Branch
-	// when m.Head is empty, and reports what it changed. It runs before the
+	// when m.Head is empty, and reports what it changed. What it finds
+	// changed since the messages at m.LeftHead recorded it, it hands to
+	// m.Leave first, so that no move loses it. It runs before the
 	// session records the move, and an error cancels the move.
 	OnMove(ctx context.Context, m Move) (MoveResult, error)
 }
