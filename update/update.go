@@ -64,8 +64,9 @@ type Updater struct {
 	// installed tells instead.
 	Check string
 	// Mirror is the base URL of the mirror of the releases, such as
-	// DefaultMirror, which such a flow updates from when GitHub does not
-	// answer. Empty, the default, tries no mirror.
+	// DefaultMirror, which New sets, which such a flow downloads its updates
+	// from first, and checks for them at when GitHub does not answer. Empty
+	// downloads them from GitHub alone.
 	Mirror string
 	// Client sends the requests to the registry. Nil selects
 	// http.DefaultClient.
@@ -90,7 +91,7 @@ type Updater struct {
 // New returns an Updater of the running flow, at product.Version, for data
 // directory dir, installed by the package manager that
 // config.EnvManagedBy names, when it names npm or pnpm, that checks for
-// updates at DefaultMirror first.
+// updates at DefaultMirror first, and downloads them from it first.
 func New(dir string) (*Updater, error) {
 	exe, err := os.Executable()
 	if err != nil {
@@ -103,7 +104,7 @@ func New(dir string) (*Updater, error) {
 	if m != MethodNPM && m != MethodPNPM {
 		m = MethodNone
 	}
-	return &Updater{Dir: dir, Current: product.Version(), Executable: exe, Method: m, Check: DefaultMirror}, nil
+	return &Updater{Dir: dir, Current: product.Version(), Executable: exe, Method: m, Check: DefaultMirror, Mirror: DefaultMirror}, nil
 }
 
 // Canonical returns v as a semantic version with its leading "v", which Go

@@ -1,15 +1,15 @@
 #!/bin/sh
 # install.sh installs flow: the latest release, or the one FLOW_VERSION or
-# --version names, from its GitHub release, checked against the SHA-256
-# digest GitHub reports for it, or, when GitHub does not answer and
-# FLOW_MIRROR_URL names a mirror, such as https://aquatic.dev/flow/releases,
-# from it, checked against the mirror's SHA256SUMS. No mirror is tried
-# unless it is set. It installs flow into ~/.flow/bin, or
-# FLOW_INSTALL_DIR, beside the marker that makes flow update itself the same
-# way, links it from ~/.local/bin, and adds that folder to PATH unless it is
-# on it already, or FLOW_NO_MODIFY_PATH or --no-modify-path says not to. It
-# runs on macOS and Linux, and on Windows in Git Bash, MSYS2 or Cygwin, where
-# PATH takes ~/.flow/bin itself.
+# --version names, from the mirror of the releases at
+# https://aquatic.dev/flow/releases, or the one FLOW_MIRROR_URL names,
+# checked against the mirror's SHA256SUMS, or, when the mirror does not
+# answer, or FLOW_MIRROR_URL is set empty, from its GitHub release, checked
+# against the SHA-256 digest GitHub reports for it. It installs flow into
+# ~/.flow/bin, or FLOW_INSTALL_DIR, beside the marker that makes flow update
+# itself the same way, links it from ~/.local/bin, and adds that folder to
+# PATH unless it is on it already, or FLOW_NO_MODIFY_PATH or
+# --no-modify-path says not to. It runs on macOS and Linux, and on Windows in
+# Git Bash, MSYS2 or Cygwin, where PATH takes ~/.flow/bin itself.
 #
 #   curl -fsSL https://aquatic.dev/flow/install | sh
 #   curl -fsSL https://aquatic.dev/flow/install | sh -s -- --version v0.1.0
@@ -23,7 +23,9 @@ main() {
 repo=unaquatic/flow
 marker=.flow-standalone
 github_api=${FLOW_GITHUB_API:-https://api.github.com}
-mirror=${FLOW_MIRROR_URL:-}
+# The mirror is aquatic.dev's unless FLOW_MIRROR_URL is set, and none when it
+# is set empty.
+mirror=${FLOW_MIRROR_URL-https://aquatic.dev/flow/releases}
 version=${FLOW_VERSION:-latest}
 modify_path=true
 case ${FLOW_NO_MODIFY_PATH:-} in 1 | true | yes) modify_path=false ;; esac
@@ -187,8 +189,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 # The downloads below say why they failed in failure, and return 2 when the
-# server did not answer, after which download tries the mirror, and 1 when
-# it answered with something wrong, after which it gives up.
+# server did not answer, after which download tries GitHub, and 1 when it
+# answered with something wrong, after which it gives up.
 failure=
 
 # fetch downloads $1 into $2.
@@ -348,18 +350,20 @@ unpack() {
 	fi
 }
 
-# download downloads and unpacks the release from GitHub, or, when GitHub
-# does not answer and FLOW_MIRROR_URL names a mirror, from the mirror, and
-# tells what failed.
+# download downloads and unpacks the release from the mirror, or, when the
+# mirror does not answer or there is none, from GitHub, and tells what
+# failed.
 download() {
 	status=0
-	from_github || status=$?
-	if [ "$status" -eq 2 ] && [ -n "$mirror" ]; then
-		github_failure=$failure
-		status=0
+	if [ -n "$mirror" ]; then
 		from_mirror || status=$?
+	fi
+	if [ -z "$mirror" ] || [ "$status" -eq 2 ]; then
+		mirror_failure=$failure
+		status=0
+		from_github || status=$?
 		if [ "$status" -ne 0 ]; then
-			error "$github_failure"
+			[ -z "$mirror_failure" ] || error "$mirror_failure"
 			error "$failure"
 			return 1
 		fi

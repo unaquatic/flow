@@ -154,15 +154,15 @@ func TestLatestCheck(t *testing.T) {
 	}
 }
 
-// TestNewChecksTheMirror checks that the Updater of the running flow checks
-// for updates at DefaultMirror.
-func TestNewChecksTheMirror(t *testing.T) {
+// TestNewUsesTheMirror checks that the Updater of the running flow checks
+// for updates at DefaultMirror, and downloads them from it.
+func TestNewUsesTheMirror(t *testing.T) {
 	u, err := New(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Check != DefaultMirror {
-		t.Errorf("Check = %q, want %q", u.Check, DefaultMirror)
+	if u.Check != DefaultMirror || u.Mirror != DefaultMirror {
+		t.Errorf("Check, Mirror = %q, %q; want %q for both", u.Check, u.Mirror, DefaultMirror)
 	}
 }
 

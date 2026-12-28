@@ -25,8 +25,8 @@ const (
 	// MethodPNPM is a flow that pnpm installed.
 	MethodPNPM Method = "pnpm"
 	// MethodStandalone is a flow that the install script installed, as
-	// IsStandalone tells, which updates itself from its GitHub release, as
-	// Updater.Replace does.
+	// IsStandalone tells, which updates itself from the mirror of the
+	// releases, or else its GitHub release, as Updater.Replace does.
 	MethodStandalone Method = "standalone"
 )
 
@@ -108,9 +108,9 @@ func (e *NotWritableError) Error() string {
 	return fmt.Sprintf("not writable: %s; run %s", e.Dir, e.Install)
 }
 
-// Plan returns the Install that updates the running flow to version: from
-// its GitHub release when the install script installed it, as IsStandalone
-// tells, and otherwise with the package manager of u's Method, or else the
+// Plan returns the Install that updates the running flow to version: as
+// Updater.Replace does when the install script installed it, as
+// IsStandalone tells, and otherwise with the package manager of u's Method, or else the
 // one the folders of the executable tell, as DetectMethod reads them. It
 // fails with ErrUnmanaged when neither installed it: when the executable is
 // in no node_modules folder, or not in the global folder that the package
